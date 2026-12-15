@@ -97,14 +97,16 @@ User question
 
 **Design language (Maalik's direction, 2026-12-15): minimal like Locora, elegant colour scheme** — light, editorial, calm; not a dark dev-tool dashboard. Fraunces serif for headings + Plus Jakarta Sans for body.
 
+Minimal editorial style like Locora, but a **different colour scheme** (Maalik's direction):
+
 | Role | Colour |
 |---|---|
-| Canvas | Warm ivory `#FAF8F5` |
-| Primary | Deep forest green `#1E3F35` |
-| Accent (sparing) | Muted brass `#B08D57` — citation chips, trust bar, active states |
-| Soft surface | Sage tint `#EAF1ED` |
-| Hairline borders | `#E7E3DB` |
-| Ink / muted text | `#1E2320` / `#5F635D` |
+| Canvas | Porcelain `#FAF9F6` |
+| Primary | Ink navy `#16283F` |
+| Accent (sparing) | Muted copper `#B0764A` — citation chips, trust bar, active states |
+| Soft surface | Pale slate `#EEF1F5` |
+| Hairline borders | `#E3E6EB` |
+| Ink / muted text | `#1C2333` / `#5D6675` |
 | Verdicts | Supported `#2E7D5B` · Needs evidence `#B7791F` · Dropped `#A4443C` (all muted) |
 
 ---
