@@ -249,7 +249,26 @@ export default function App() {
   const landing = phase === "ask" && !result;
 
   return (
-    <div className="backdrop relative min-h-screen">
+    <div
+      className="backdrop relative min-h-screen"
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) void attachFile(f);
+      }}
+    >
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#0b0f16]/85 backdrop-blur-sm">
+          <div className="console-panel rounded-3xl border-2 border-dashed px-10 py-9 text-center" style={{ borderColor: "rgba(94,205,200,.7)" }}>
+            <p className="mono-label text-accent">Document intake</p>
+            <p className="font-display mt-2 text-3xl font-semibold">Drop to research this document</p>
+            <p className="mt-2 text-sm text-muted">PDF, .txt, or .md — claims citing it face the same critic panel.</p>
+          </div>
+        </div>
+      )}
       <div className="relative z-10 mx-auto w-full max-w-5xl px-5 pb-16">
         {/* Nav */}
         <header className="flex items-center justify-between py-6">
@@ -261,14 +280,20 @@ export default function App() {
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/40">
               <AgentIcon d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3zM9 12l2 2 4-4" />
             </span>
-            <span className="text-lg font-extrabold tracking-tight">
-              Quad<span className="text-accent">Agent</span>
+            <span className="text-left leading-none">
+              <span className="font-display text-[1.35rem] font-bold tracking-tight">
+                Quad<span className="text-accent italic">Agent</span>
+              </span>
+              <span className="mono-label mt-1 block text-[0.58rem] text-muted">Self-verifying research</span>
+            </span>
+            <span className="ml-1 hidden items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-2.5 py-1 font-mono text-[0.65rem] font-bold tracking-[0.18em] text-accent sm:inline-flex">
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" /> LIVE
             </span>
           </button>
           <div className="flex items-center gap-5">
-            <a href="#how" className="hidden text-sm text-muted transition hover:text-ink sm:block">How it works</a>
-            <a href="#why" className="hidden text-sm text-muted transition hover:text-ink sm:block">Why verify</a>
-            <a href="/benchmark" className="hidden text-sm text-muted transition hover:text-ink sm:block">Benchmark</a>
+            <a href="#how" className="mono-label hidden text-muted transition hover:text-accent sm:block">How it works</a>
+            <a href="#why" className="mono-label hidden text-muted transition hover:text-accent sm:block">Why verify</a>
+            <a href="/benchmark" className="mono-label hidden text-muted transition hover:text-accent sm:block">Benchmark</a>
             <label title="Try the full pipeline on built-in sample data — instant, no API quota used. Off = live web research." className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
               <input
                 type="checkbox"
@@ -284,26 +309,30 @@ export default function App() {
         {/* Hero */}
         <section className={landing ? "pt-10 sm:pt-16" : "pt-4"}>
           {landing && (
-            <div className="rise mx-auto max-w-3xl text-center">
-              <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-accent">
-                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" />
-                MULTI-AGENT · ADVERSARIALLY VERIFIED
+            <div className="rise mx-auto max-w-4xl text-center">
+              <p className="flex items-center justify-center gap-4">
+                <span className="h-px w-10 bg-gradient-to-r from-transparent to-accent/70 sm:w-20" aria-hidden />
+                <span className="mono-label inline-flex items-center gap-2 text-accent">
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" />
+                  Multi-agent · Adversarially verified
+                </span>
+                <span className="h-px w-10 bg-gradient-to-l from-transparent to-accent/70 sm:w-20" aria-hidden />
               </p>
-              <h1 className="font-display mt-6 text-5xl leading-[1.04] font-semibold tracking-tight sm:text-7xl">
+              <h1 className="font-display mt-7 text-[2.9rem] leading-[1.02] font-semibold tracking-tight text-balance sm:text-7xl lg:text-[5.2rem]">
                 Research where every claim must{" "}
-                <em className="gradient-text not-italic sm:italic">survive its critic.</em>
+                <em className="gradient-text">survive its critic.</em>
               </h1>
               <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
                 Four agents plan, retrieve, write — and then try to disprove
                 every claim before it ships. Citation is not verification.
-                QuadAgent does both.
+                <span className="text-ink"> QuadAgent does both.</span>
               </p>
             </div>
           )}
 
           {/* Search */}
           <div className={`rise rise-1 mx-auto ${landing ? "mt-10 max-w-2xl" : "max-w-3xl"}`}>
-            <div className="search-glow flex items-center gap-2 rounded-full border border-line bg-card/90 p-2 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] transition">
+            <div className="console-panel search-glow flex items-center gap-2 rounded-[1.4rem] p-2 transition">
               <label
                 title="Attach a document (PDF, .txt, .md) — or drag & drop it anywhere on the page"
                 className="ml-1 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-accent/15 hover:text-accent"
@@ -334,9 +363,9 @@ export default function App() {
               <button
                 onClick={() => run(question)}
                 disabled={phase === "running"}
-                className="shrink-0 rounded-full bg-accent px-6 py-3 text-sm font-bold text-bg transition hover:brightness-110 disabled:opacity-50"
+                className="shrink-0 rounded-xl bg-accent px-6 py-3 text-sm font-extrabold tracking-wide text-bg transition hover:brightness-110 disabled:opacity-50"
               >
-                {phase === "running" ? "Researching…" : "Research"}
+                {phase === "running" ? "Agents running…" : "Run agents →"}
               </button>
             </div>
 
@@ -361,15 +390,18 @@ export default function App() {
 
             {landing && (
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                {EXAMPLES.map((ex) => (
+                {EXAMPLES.map((ex, i) => (
                   <button
                     key={ex}
                     onClick={() => { setQuestion(ex); run(ex); }}
-                    className="glass group rounded-2xl p-4 text-left text-sm leading-6 text-muted transition hover:-translate-y-0.5 hover:border-accent/60 hover:text-ink"
+                    className="console-panel group rounded-2xl p-4 text-left transition hover:-translate-y-0.5"
                   >
-                    {ex}
-                    <span className="mt-2 block text-xs font-semibold text-accent opacity-0 transition group-hover:opacity-100">
-                      Research this →
+                    <span className="mono-label text-accent">Query 0{i + 1}</span>
+                    <span className="font-display mt-2 block text-[1.02rem] leading-6 font-medium text-ink/90">
+                      {ex}
+                    </span>
+                    <span className="mt-2 block font-mono text-[0.68rem] tracking-wider text-accent opacity-0 transition group-hover:opacity-100">
+                      RUN AGENTS →
                     </span>
                   </button>
                 ))}
