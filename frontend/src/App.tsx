@@ -142,8 +142,13 @@ export default function App() {
   }, []);
 
   async function run(q: string) {
-    const trimmed = q.trim();
-    if (!trimmed || phase === "running") return;
+    let trimmed = q.trim();
+    if (phase === "running") return;
+    if (!trimmed && (docText || docUrl)) {
+      trimmed = "Summarize and verify the key claims in this document.";
+      setQuestion(trimmed);
+    }
+    if (!trimmed) return;
     setPhase("running");
     setResult(null);
     setHindi(null);
