@@ -315,3 +315,27 @@ html[data-theme="light"] .terminal {
 @media (prefers-reduced-motion: reduce) {
   .drawer-in, .backdrop-in { animation: none !important; }
 }
+
+/* UI chrome is not selectable — header, nav, buttons, pills, labels.
+   Report body, claims, quotes and inputs stay selectable for copying. */
+header,
+nav,
+button,
+label,
+[role="menu"],
+[role="menuitem"],
+.mono-label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}

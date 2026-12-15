@@ -803,7 +803,7 @@ export default function App() {
               {phase === "running" && (
                 <span className="flow-packet absolute top-1/2 hidden h-2 w-2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_12px_rgba(94,205,200,0.95)] sm:block" aria-hidden />
               )}
-              <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="relative grid grid-cols-2 gap-3 select-none sm:grid-cols-4">
                 {AGENTS.map((agent, i) => {
                   const active = replaying
                     ? replayNode === agent.node
