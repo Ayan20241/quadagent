@@ -51,3 +51,31 @@ def test_cached_search_and_research_key():
     assert calls["n"] == 1
     assert research_key("UPI?", False, "", "", True) == research_key(" upi? ", False, "", "", True)
     assert research_key("UPI?", False, "", "", True) != research_key("UPI?", True, "", "", True)
+
+
+def test_rate_limiter_sliding_window():
+    from app.ratelimit import SlidingWindowLimiter
+    lim = SlidingWindowLimiter(limit=2, window_seconds=60)
+    assert lim.allow("1.2.3.4", now=1000)
+    assert lim.allow("1.2.3.4", now=1001)
+    assert not lim.allow("1.2.3.4", now=1002)  # over limit
+    assert lim.allow("5.6.7.8", now=1002)  # other IP unaffected
+    assert lim.allow("1.2.3.4", now=1061)  # window slid
+    assert lim.rejected == 1
+
+
+def test_rate_limit_endpoint_429(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import ratelimit
+    from app.main import app
+    monkeypatch.setattr(ratelimit, "demo_limiter",
+                        ratelimit.SlidingWindowLimiter(1, 60))
+    # main imported enforce_rate_limit by name; it reads module globals
+    client = TestClient(app)
+    body = {"question": "rate limit probe unique q", "demo": True}
+    assert client.post("/research", json=body).status_code == 200
+    # cache hit: free, does not consume rate budget
+    assert client.post("/research", json=body).status_code == 200
+    r = client.post("/research", json={**body, "question": "another unique probe"})
+    assert r.status_code == 429
+    assert "wait a minute" in r.json()["detail"]

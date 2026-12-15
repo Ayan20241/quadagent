@@ -3,7 +3,7 @@ live Agent Room. Without API keys everything runs in demo mode."""
 import json
 import os
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -14,6 +14,7 @@ from app.apikeys import require_api_key
 from app.followup import answer_followup
 from app.graph import run_research, stream_research
 from app.llm import FakeLLM, GroqLLM
+from app.ratelimit import enforce_rate_limit
 from app.models import Claim, ResearchResult, Source
 from app.search import FakeSearch, TavilySearch
 
@@ -94,7 +95,7 @@ def features() -> dict:
 
 
 @app.post("/research", response_model=ResearchResult)
-def research(req: ResearchRequest) -> ResearchResult:
+def research(req: ResearchRequest, request: Request) -> ResearchResult:
     key = research_key(req.question, req.demo, req.document_text,
                        req.document_url, req.web_search)
     hit = research_cache.get(key)
@@ -102,6 +103,7 @@ def research(req: ResearchRequest) -> ResearchResult:
         cached = hit.model_copy(deep=True)
         cached.cached = True
         return cached
+    enforce_rate_limit(request, req.demo)
     llm, search, mode, fast, panel = _providers(req.demo)
     result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search)
     research_cache.set(key, result)
@@ -109,7 +111,8 @@ def research(req: ResearchRequest) -> ResearchResult:
 
 
 @app.post("/research/stream")
-def research_stream(req: ResearchRequest) -> StreamingResponse:
+def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse:
+    enforce_rate_limit(request, req.demo)
     llm, search, mode, fast, panel = _providers(req.demo)
 
     key = research_key(req.question, req.demo, req.document_text,
@@ -155,7 +158,8 @@ class FollowupRequest(BaseModel):
 
 
 @app.post("/followup")
-def followup(req: FollowupRequest) -> dict:
+def followup(req: FollowupRequest, request: Request) -> dict:
+    enforce_rate_limit(request, req.demo)
     llm, _search, _mode, fast, _panel = _providers(req.demo)
     return answer_followup(fast or llm, req.question, req.claims, req.sources)
 
@@ -217,7 +221,8 @@ class VerifyRequest(BaseModel):
 
 
 @app.post("/verify")
-def verify(req: VerifyRequest) -> dict:
+def verify(req: VerifyRequest, request: Request) -> dict:
+    enforce_rate_limit(request, req.demo)
     from app.verify import verify_claim
 
     llm, search, _mode, fast, panel = _providers(req.demo)
