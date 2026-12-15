@@ -555,39 +555,59 @@ export default function App() {
           </section>
         )}
 
-        {/* Agent Room */}
+        {/* Agent Room — mission control */}
         {(phase === "running" || result) && (
           <section className="rise mx-auto mt-10 max-w-3xl" aria-label="Agent room">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="mono-label text-muted">
+                Agent room <span className="text-line">/</span>{" "}
+                <span className="text-accent">{phase === "running" ? "session live" : "session complete"}</span>
+              </p>
+              {phase === "running" && (
+                <span className="inline-flex items-center gap-1.5 font-mono text-[0.65rem] font-bold tracking-[0.18em] text-bad">
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
+                </span>
+              )}
+            </div>
             <div className="relative">
-              <svg className="absolute top-1/2 left-0 hidden h-2 w-full -translate-y-1/2 sm:block" aria-hidden>
-                <line x1="6%" y1="4" x2="94%" y2="4" stroke="#3a4f6e" strokeWidth="2" />
-                <line x1="6%" y1="4" x2="94%" y2="4" stroke="#5ecdc8" strokeWidth="2"
-                  className={phase === "running" ? "flow-line" : ""} opacity={phase === "running" ? 0.9 : 0.25} />
-              </svg>
+              <div className="absolute top-1/2 left-[6%] hidden h-px w-[88%] -translate-y-1/2 bg-line/70 sm:block" aria-hidden />
+              {phase === "running" && (
+                <span className="flow-packet absolute top-1/2 hidden h-2 w-2 -translate-y-1/2 rounded-full bg-accent shadow-[0_0_12px_rgba(94,205,200,0.95)] sm:block" aria-hidden />
+              )}
               <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {AGENTS.map((agent) => {
+                {AGENTS.map((agent, i) => {
                   const active = activeNode === agent.node && phase === "running";
                   const done = doneNodes.has(agent.node);
+                  const rejected = agent.node === "critic"
+                    ? log.filter((l) => l.includes("✗")).length : 0;
                   return (
                     <div
                       key={agent.node}
-                      className={`rounded-3xl border p-4 transition-all duration-500 ${
-                        active
-                          ? "glass -translate-y-1 border-accent shadow-[0_0_36px_rgba(94,205,200,0.28)]"
-                          : "glass"
+                      className={`console-panel rounded-2xl p-4 transition-all duration-500 ${
+                        active ? "-translate-y-1 shadow-[0_0_40px_rgba(94,205,200,0.30)]" : ""
                       }`}
+                      style={active ? { borderColor: "rgba(94,205,200,.85)" } : undefined}
                     >
                       <div className="flex items-center justify-between">
-                        <span className={`grid h-10 w-10 place-items-center rounded-2xl ring-1 transition ${
-                          active ? "bg-accent text-bg ring-accent" : done ? "bg-accent/15 text-accent ring-accent/40" : "bg-bg/60 text-muted ring-line"
+                        <span className="mono-label text-[0.6rem] text-muted">AGT-0{i + 1}</span>
+                        <span className={`font-mono text-[0.62rem] font-bold tracking-[0.16em] ${
+                          active ? "text-accent" : done ? "text-good" : "text-muted/60"
                         }`}>
-                          <AgentIcon d={agent.icon} />
+                          {active ? "● ACTIVE" : done ? "✓ DONE" : "○ IDLE"}
                         </span>
-                        {active && <span className="pulse-dot h-2 w-2 rounded-full bg-accent" />}
-                        {done && !active && <span className="text-sm font-bold text-good">✓</span>}
                       </div>
-                      <p className="mt-3 text-sm font-bold">{agent.name}</p>
-                      <p className="mt-0.5 text-xs leading-5 text-muted">{agent.role}</p>
+                      <span className={`mt-3 grid h-11 w-11 place-items-center rounded-xl ring-1 transition ${
+                        active ? "bg-accent text-bg ring-accent" : done ? "bg-accent/15 text-accent ring-accent/40" : "bg-bg/60 text-muted ring-line"
+                      }`}>
+                        <AgentIcon d={agent.icon} />
+                      </span>
+                      <p className="font-display mt-3 text-lg leading-none font-semibold">{agent.name}</p>
+                      <p className="mt-1.5 text-xs leading-5 text-muted">{agent.role}</p>
+                      {rejected > 0 && (
+                        <p className="mt-2 font-mono text-[0.65rem] font-bold tracking-wider text-bad">
+                          {rejected} REJECTED
+                        </p>
+                      )}
                       {active && <div className="shimmer mt-3 h-1 rounded-full" />}
                     </div>
                   );
@@ -595,21 +615,29 @@ export default function App() {
               </div>
             </div>
 
-            <div className="glass mt-4 overflow-hidden rounded-3xl">
-              <div className="flex items-center gap-2 border-b border-line/70 px-4 py-2.5">
+            <div className="console-panel mt-4 overflow-hidden rounded-2xl">
+              <div className="flex items-center gap-2 border-b border-line/70 bg-black/30 px-4 py-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-bad/70" />
                 <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
                 <span className="h-2.5 w-2.5 rounded-full bg-good/70" />
-                <span className="ml-2 font-mono text-xs text-muted">agent-room — live verification log</span>
+                <span className="mono-label ml-2 text-muted">verification.log</span>
+                <span className="ml-auto font-mono text-[0.65rem] text-muted/70">
+                  {log.length} lines
+                </span>
               </div>
-              <div ref={logRef} className="max-h-52 overflow-y-auto px-4 py-3 font-mono text-xs leading-6 text-muted">
+              <div ref={logRef} className="terminal max-h-56 overflow-y-auto px-4 py-3 font-mono text-xs leading-6">
                 {log.map((line, i) => (
-                  <p key={i} className={line.includes("✗") ? "text-bad" : line.startsWith("Final") ? "font-semibold text-accent" : ""}>
-                    <span className="mr-2 text-line">›</span>{line}
+                  <p key={i} className={
+                    line.includes("✗") ? "text-bad" :
+                    line.startsWith("Final") ? "font-bold text-accent" :
+                    line.startsWith("Critic") ? "text-warn" :
+                    line.startsWith("Writer revision") ? "text-ink/85" : "text-muted"
+                  }>
+                    <span className="mr-2 text-accent/60">&gt;</span>{line}
                   </p>
                 ))}
                 {phase === "running" && (
-                  <p className="text-accent">Working<span className="cursor-blink">▌</span></p>
+                  <p className="text-accent">&gt; working<span className="cursor-blink">▌</span></p>
                 )}
               </div>
             </div>
