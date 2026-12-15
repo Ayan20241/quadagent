@@ -242,3 +242,19 @@ export async function loadSharedReport(id: string): Promise<ResearchResult> {
   const row = await resp.json();
   return row.payload as ResearchResult;
 }
+
+export interface JobState { id: string; status: string; progress: string[]; result: ResearchResult | null; error: string; attempts: number }
+export async function createJob(question: string, demo: boolean): Promise<string> {
+  const r = await fetch(`${API_BASE}/jobs`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, demo }) });
+  if (!r.ok) throw new Error(`Queue failed (${r.status})`);
+  return (await r.json()).job_id;
+}
+export async function jobStatus(id: string): Promise<JobState> {
+  const r = await fetch(`${API_BASE}/jobs/${id}`);
+  if (!r.ok) throw new Error(`Job lookup failed (${r.status})`);
+  return r.json();
+}
+export async function cancelJob(id: string): Promise<void> {
+  await fetch(`${API_BASE}/jobs/${id}`, { method: "DELETE" });
+}

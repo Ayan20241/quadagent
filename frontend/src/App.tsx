@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "./theme";
 import AuthPanel, { useSession } from "./AuthPanel";
+import JobPanel from "./JobPanel";
 import {
   followUp,
   loadSharedReport,
@@ -626,6 +627,9 @@ export default function App() {
               </p>
             )}
             {docMsg && !docOpen && <p className="mt-2 text-center text-xs text-accent">{docMsg}</p>}
+            <JobPanel question={question} demo={demo} onDone={(r) => {
+              setResult(r); setLog(r.log); setPhase("done"); setSelected(null);
+            }} />
 
             {landing && (
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
