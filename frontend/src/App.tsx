@@ -399,19 +399,23 @@ export default function App() {
             </span>
           </button>
 
-          <nav aria-label="Primary" className="hidden items-center rounded-full border border-line/70 bg-bg/40 p-1 lg:flex">
+          <nav aria-label="Primary" className="hidden items-stretch rounded-full border border-line/80 bg-bg/40 p-1 lg:flex">
             {[
               ["#how", "How it works"],
               ["#why", "Why verify"],
               ["/benchmark", "Benchmark"],
-            ].map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="mono-label rounded-full px-3.5 py-2 text-[0.62rem] whitespace-nowrap text-muted transition hover:bg-accent/12 hover:text-accent"
-              >
-                {label}
-              </a>
+            ].map(([href, label], i) => (
+              <span key={href} className="flex items-stretch">
+                {i > 0 && (
+                  <span aria-hidden className="mx-0.5 my-1 w-px shrink-0 bg-accent/40" />
+                )}
+                <a
+                  href={href}
+                  className="mono-label flex items-center rounded-full px-4 py-2 text-[0.62rem] tracking-[0.16em] whitespace-nowrap text-muted transition hover:bg-accent/18 hover:text-accent focus-visible:bg-accent/18 focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:bg-accent/28 active:text-accent"
+                >
+                  {label}
+                </a>
+              </span>
             ))}
           </nav>
 
