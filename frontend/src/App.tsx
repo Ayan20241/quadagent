@@ -826,70 +826,90 @@ export default function App() {
                 </div>
               )}
 
-              {/* Claims */}
-              <ol className="mt-6 space-y-3">
-                {result.claims.map((claim, i) => (
-                  <li key={i} className="rounded-2xl border border-line/60 bg-bg/40 p-4 transition hover:border-line">
-                    <p className="font-display text-[1.05rem] leading-7">
-                      <span className="mr-2 font-mono text-xs text-accent">C{i + 1}</span>
-                      {hindi ? (hindi[i] ?? claim.text) : claim.text}{" "}
-                      <button
-                        onClick={() => setSelected(selected === claim ? null : claim)}
-                        className="rounded-md bg-accent/15 px-1.5 py-0.5 align-middle font-sans text-xs font-bold text-accent transition hover:bg-accent/30"
-                        aria-expanded={selected === claim}
-                      >
-                        [{claim.source_id}]
-                      </button>
-                      {claim.confidence ? (
-                        <span
-                          className={`ml-2 rounded-full border px-2 py-0.5 align-middle font-sans text-xs font-semibold ${
+              {/* Claim Courtroom */}
+              <div className="mt-8 flex items-baseline justify-between">
+                <h3 className="font-display text-xl font-semibold">The Claim Courtroom</h3>
+                <p className="mono-label text-muted">{result.claims.length} case{result.claims.length === 1 ? "" : "s"} heard</p>
+              </div>
+              <ol className="mt-4 space-y-4">
+                {result.claims.map((claim, i) => {
+                  const src = sourceById.get(claim.source_id);
+                  const open = selected === claim;
+                  return (
+                    <li key={i} className="console-panel overflow-hidden rounded-2xl">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/60 bg-black/25 px-5 py-3">
+                        <span className="mono-label text-accent">Case C{i + 1}</span>
+                        <span className="font-mono text-[0.65rem] text-muted">
+                          round {claim.round} · evidence [{claim.source_id}]
+                        </span>
+                        {claim.confidence ? (
+                          <span className={`ml-auto rounded-full border px-2 py-0.5 font-mono text-[0.65rem] font-bold ${
                             claim.confidence >= 80 ? "border-good/40 text-good" :
                             claim.confidence >= 65 ? "border-accent/40 text-accent" :
                             "border-warn/40 text-warn"
-                          }`}
-                          title="Confidence: critic panel agreement + source quality + quote specificity"
-                        >
-                          {claim.confidence}% confidence
-                        </span>
-                      ) : null}
-                    </p>
-                    {selected === claim && sourceById.get(claim.source_id) && (
-                      <div className="rise mt-3 rounded-xl border border-line bg-card/70 p-4 text-xs leading-5">
-                        <p className="font-semibold tracking-wide text-muted">SUPPORTING QUOTE</p>
-                        <p className="font-display mt-1 text-sm italic">“{claim.quote}”</p>
-                        <p className="mt-3 font-semibold tracking-wide text-muted">CRITIC VERDICT</p>
-                        <p className="mt-1">
-                          <span className="font-bold text-good">{claim.verdict}</span> — {claim.verdict_reason}
-                        </p>
-                        {claim.panel_votes && claim.panel_votes.length > 1 && (
-                          <>
-                            <p className="mt-3 font-semibold tracking-wide text-muted">CRITIC PANEL VOTES</p>
-                            <ul className="mt-1.5 space-y-1">
-                              {claim.panel_votes.map((vote, vi) => (
-                                <li key={vi} className="flex flex-wrap gap-x-2">
-                                  <span className="font-mono text-muted">{vote.model}</span>
-                                  <span className={vote.verdict === "SUPPORTED" ? "font-bold text-good" : "font-bold text-warn"}>
-                                    {vote.verdict}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        )}
-                        <a
-                          href={sourceById.get(claim.source_id)!.url}
-                          target="_blank" rel="noreferrer"
-                          className="mt-3 inline-block font-semibold text-accent underline-offset-2 hover:underline"
-                        >
-                          {sourceById.get(claim.source_id)!.title} ↗
-                        </a>
+                          }`} title="Confidence: critic panel agreement + source quality + quote specificity">
+                            {claim.confidence}% CONFIDENCE
+                          </span>
+                        ) : null}
                       </div>
-                    )}
-                  </li>
-                ))}
+                      <div className="relative px-5 py-4">
+                        <span className="stamp stamp-in absolute top-4 right-5 text-good" style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
+                          Supported
+                        </span>
+                        <p className="mono-label text-muted">The writer claims</p>
+                        <p className="font-display mt-2 max-w-[85%] text-[1.12rem] leading-7 font-medium">
+                          {hindi ? (hindi[i] ?? claim.text) : claim.text}
+                        </p>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl border border-line/60 bg-bg/50 p-3.5">
+                            <p className="mono-label text-[0.58rem] text-muted">Evidence — verbatim quote</p>
+                            <p className="font-display mt-1.5 text-sm leading-6 italic">“{claim.quote}”</p>
+                          </div>
+                          <div className="rounded-xl border border-line/60 bg-bg/50 p-3.5">
+                            <p className="mono-label text-[0.58rem] text-muted">The critic objects / rules</p>
+                            <p className="mt-1.5 text-sm leading-6">
+                              <span className="font-mono text-xs font-bold text-good">{claim.verdict}</span>
+                              <span className="text-muted"> — {claim.verdict_reason}</span>
+                            </p>
+                            {claim.panel_votes && claim.panel_votes.length > 1 && (
+                              <ul className="mt-2 space-y-1 border-t border-line/50 pt-2">
+                                {claim.panel_votes.map((vote, vi) => (
+                                  <li key={vi} className="flex flex-wrap gap-x-2 font-mono text-[0.65rem]">
+                                    <span className="text-muted">{vote.model}</span>
+                                    <span className={vote.verdict === "SUPPORTED" ? "font-bold text-good" : "font-bold text-warn"}>
+                                      {vote.verdict}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                        {src && (
+                          <button
+                            onClick={() => setSelected(open ? null : claim)}
+                            className="mt-3 font-mono text-[0.68rem] font-bold tracking-wider text-accent transition hover:underline"
+                            aria-expanded={open}
+                          >
+                            {open ? "HIDE SOURCE ↑" : `SOURCE [${claim.source_id}] ↓`}
+                          </button>
+                        )}
+                        {open && src && (
+                          <p className="rise mt-2 text-xs leading-5 text-muted">
+                            <a href={src.url} target="_blank" rel="noreferrer"
+                              className="font-semibold text-accent underline-offset-2 hover:underline">
+                              {src.title} ↗
+                            </a>
+                            {src.quality_label && <> · {src.quality_label} source{src.quality_score ? ` · quality ${src.quality_score}/100` : ""}</>}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
                 {result.claims.length === 0 && (
-                  <li className="rounded-2xl border border-line/60 bg-bg/40 p-4 text-sm text-muted">
-                    No claim survived verification. That is the system working —
+                  <li className="console-panel rounded-2xl p-5 text-sm text-muted">
+                    No claim survived the courtroom. That is the system working —
                     try a more specific question.
                   </li>
                 )}
@@ -937,13 +957,23 @@ export default function App() {
               </div>
 
               {result.dropped_claims.length > 0 && (
-                <div className="mt-6 border-t border-line/70 pt-5">
-                  <h3 className="text-sm font-bold text-muted">Dropped claims — disclosed, never hidden</h3>
-                  <ul className="mt-3 space-y-2">
+                <div className="mt-8">
+                  <div className="flex items-baseline justify-between">
+                    <h3 className="font-display text-xl font-semibold text-muted">Dismissed cases</h3>
+                    <p className="mono-label text-muted">disclosed, never hidden</p>
+                  </div>
+                  <ul className="mt-4 space-y-3">
                     {result.dropped_claims.map((claim, i) => (
-                      <li key={i} className="rounded-xl border border-bad/25 bg-bad/5 px-4 py-3 text-xs leading-5 text-muted">
-                        <span className="line-through">{claim.text}</span>
-                        <span className="text-bad"> — {claim.drop_reason}</span>
+                      <li key={i} className="relative overflow-hidden rounded-2xl border border-bad/25 bg-bad/5 px-5 py-4">
+                        <span className="stamp absolute top-3.5 right-5 text-bad">Dismissed</span>
+                        <p className="mono-label text-[0.58rem] text-muted">Case dismissed</p>
+                        <p className="font-display mt-1.5 max-w-[85%] leading-6 text-muted line-through decoration-bad/60">
+                          {claim.text}
+                        </p>
+                        <p className="mt-2 text-xs leading-5">
+                          <span className="font-mono font-bold text-bad">REASON — </span>
+                          <span className="text-muted">{claim.drop_reason || claim.verdict_reason}</span>
+                        </p>
                       </li>
                     ))}
                   </ul>
