@@ -1,0 +1,79 @@
+export interface Source {
+  id: string;
+  title: string;
+  url: string;
+  content: string;
+  sub_question: string;
+}
+
+export interface Claim {
+  text: string;
+  source_id: string;
+  quote: string;
+  citation_valid: boolean;
+  drop_reason: string;
+  verdict: string;
+  verdict_reason: string;
+  round: number;
+}
+
+export interface Verification {
+  claims_checked: number;
+  supported: number;
+  unsupported: number;
+  contradicted: number;
+  needs_more_evidence: number;
+  dropped: number;
+  revision_rounds: number;
+}
+
+export interface ResearchResult {
+  question: string;
+  sub_questions: string[];
+  sources: Source[];
+  claims: Claim[];
+  dropped_claims: Claim[];
+  verification: Verification;
+  log: string[];
+  mode: string;
+}
+
+export type StreamEvent =
+  | { type: "log"; node: string; lines: string[] }
+  | { type: "result"; result: ResearchResult }
+  | { type: "error"; message: string };
+
+const API_BASE =
+  (import.meta.env.VITE_API_BASE as string | undefined) ??
+  "http://localhost:8000";
+
+export async function streamResearch(
+  question: string,
+  demo: boolean,
+  onEvent: (event: StreamEvent) => void,
+): Promise<void> {
+  const resp = await fetch(`${API_BASE}/research/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, demo }),
+  });
+  if (!resp.ok || !resp.body) {
+    throw new Error(`Backend returned ${resp.status}`);
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split("\n\n");
+    buffer = chunks.pop() ?? "";
+    for (const chunk of chunks) {
+      const line = chunk.trim();
+      if (line.startsWith("data:")) {
+        onEvent(JSON.parse(line.slice(5)) as StreamEvent);
+      }
+    }
+  }
+}

@@ -1,23 +1,46 @@
-"""QuadAgent API. Phase 1: health + one research endpoint.
+"""QuadAgent API: health, research, and streaming research (SSE) for the
+live Agent Room. Without API keys everything runs in demo mode."""
+import json
+import os
 
-Without API keys the API runs in demo mode (fake LLM/search) so the full
-pipeline is exercisable at zero cost; set GROQ_API_KEY and TAVILY_API_KEY
-in backend/.env for live runs."""
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import settings
-from app.graph import run_research
+from app.graph import run_research, stream_research
 from app.llm import FakeLLM, GroqLLM
 from app.models import ResearchResult
 from app.search import FakeSearch, TavilySearch
 
-app = FastAPI(title="QuadAgent", version="0.1.0")
+app = FastAPI(title="QuadAgent", version="0.3.0")
+
+_origins = os.getenv(
+    "QUADAGENT_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+).split(",")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class ResearchRequest(BaseModel):
     question: str
     demo: bool = False
+
+
+def _providers(demo: bool):
+    if demo or not settings.live_ready:
+        return FakeLLM(), FakeSearch(), "demo", None
+    return (
+        GroqLLM(settings.groq_api_key, settings.model),
+        TavilySearch(settings.tavily_api_key),
+        "live",
+        GroqLLM(settings.groq_api_key, settings.fast_model),
+    )
 
 
 @app.get("/health")
@@ -27,9 +50,28 @@ def health() -> dict:
 
 @app.post("/research", response_model=ResearchResult)
 def research(req: ResearchRequest) -> ResearchResult:
-    if req.demo or not settings.live_ready:
-        return run_research(req.question, FakeLLM(), FakeSearch(), mode="demo")
-    llm = GroqLLM(settings.groq_api_key, settings.model)
-    fast = GroqLLM(settings.groq_api_key, settings.fast_model)
-    search = TavilySearch(settings.tavily_api_key)
-    return run_research(req.question, llm, search, mode="live", fast_llm=fast)
+    llm, search, mode, fast = _providers(req.demo)
+    return run_research(req.question, llm, search, mode=mode, fast_llm=fast)
+
+
+@app.post("/research/stream")
+def research_stream(req: ResearchRequest) -> StreamingResponse:
+    llm, search, mode, fast = _providers(req.demo)
+
+    def events():
+        try:
+            for event in stream_research(
+                req.question, llm, search, mode=mode, fast_llm=fast
+            ):
+                if event["type"] == "result":
+                    payload = {
+                        "type": "result",
+                        "result": event["result"].model_dump(),
+                    }
+                else:
+                    payload = event
+                yield f"data: {json.dumps(payload)}\n\n"
+        except Exception as exc:  # surface failures to the UI, never hang
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream")

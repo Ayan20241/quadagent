@@ -57,7 +57,7 @@ Results will be published here once Phase 4 completes.
 
 - [x] **Phase 1** — Skeleton pipeline: planner → retriever → writer, forced citations (demo mode works with zero keys; live mode needs GROQ + Tavily keys)
 - [x] **Phase 2** — Critic agent + revision loop + verification log
-- [ ] **Phase 3** — Product UI: live agent room, clickable citations, auth, deploy
+- [x] **Phase 3** — Product UI: live agent room, clickable citations, history (deploy configs ready; Render + Vercel connect pending)
 - [ ] **Phase 4** — Evaluation harness + benchmark results
 
 Full spec: [docs/SPEC.md](docs/SPEC.md)
@@ -84,3 +84,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # Tests
 .venv/bin/python -m pytest tests/ -q
 ```
+
+## Running the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, expects backend on :8000
+```
+
+Deploy (zero cost): backend on Render free tier via `render.yaml`
+(set `GROQ_API_KEY`, `TAVILY_API_KEY`, `QUADAGENT_CORS_ORIGINS`),
+frontend on Vercel with root directory `frontend`
+(set `VITE_API_BASE` to the Render URL).

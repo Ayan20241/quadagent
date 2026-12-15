@@ -1,0 +1,16 @@
+# Render free-tier backend deploy. Connect this repo in Render dashboard,
+# it reads this file. Set GROQ_API_KEY and TAVILY_API_KEY in Render env.
+services:
+  - type: web
+    name: quadagent-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: QUADAGENT_CORS_ORIGINS
+        sync: false

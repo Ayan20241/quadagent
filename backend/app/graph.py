@@ -197,3 +197,38 @@ def run_research(
         log=final.get("log", []),
         mode=mode,
     )
+
+
+def stream_research(
+    question: str,
+    llm: LLM,
+    search: SearchProvider,
+    mode: str = "live",
+    fast_llm: LLM | None = None,
+):
+    """Yield progress events as each agent finishes, then the final result.
+    Events: {"type": "log", "node": str, "lines": [str]}
+            {"type": "result", "result": ResearchResult}"""
+    graph = build_graph(llm, search, fast_llm)
+    state: dict = {"question": question, "log": []}
+    sent = 0
+    for update in graph.stream(state, stream_mode="updates"):
+        for node, partial in update.items():
+            if partial:
+                state.update(partial)
+            lines = state.get("log", [])[sent:]
+            sent = len(state.get("log", []))
+            yield {"type": "log", "node": node, "lines": lines}
+    yield {
+        "type": "result",
+        "result": ResearchResult(
+            question=question,
+            sub_questions=state.get("sub_questions", []),
+            sources=state.get("sources", []),
+            claims=state.get("claims", []),
+            dropped_claims=state.get("dropped_claims", []),
+            verification=state.get("stats", VerificationStats()),
+            log=state.get("log", []),
+            mode=mode,
+        ),
+    }
