@@ -294,3 +294,15 @@ html[data-theme="light"] .terminal {
 @media (prefers-reduced-motion: reduce) {
   .flow-packet, .ring-anim, .stamp-in, .pulse-dot, .rise { animation: none !important; }
 }
+
+/* Follow-up window (drawer) */
+@keyframes drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.drawer-in { animation: drawer-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.backdrop-in { animation: backdrop-in 0.25s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-in, .backdrop-in { animation: none !important; }
+}

@@ -112,6 +112,8 @@ export default function App() {
   const [chat, setChat] = useState<{ q: string; a: string; covered: boolean }[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatPending, setChatPending] = useState("");
   const [hindi, setHindi] = useState<string[] | null>(null);
   const [hindiBusy, setHindiBusy] = useState(false);
   const [docOpen, setDocOpen] = useState(true);
@@ -147,10 +149,36 @@ export default function App() {
   >(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const chatOpenerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [log, replayIdx]);
+
+  // Follow-up window: Esc closes, body scroll locks, input takes focus,
+  // and focus returns to the button that opened it.
+  useEffect(() => {
+    if (!chatOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setChatOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const t = setTimeout(() => chatInputRef.current?.focus(), 60);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      clearTimeout(t);
+      chatOpenerRef.current?.focus();
+    };
+  }, [chatOpen]);
+
+  useEffect(() => {
+    chatScrollRef.current?.scrollTo({ top: chatScrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [chat, chatBusy, chatOpen]);
 
   // Verification replay: re-play a finished session's log step by step.
   useEffect(() => {
@@ -272,6 +300,7 @@ export default function App() {
     const q = chatInput.trim();
     if (!q || !result || chatBusy) return;
     setChatBusy(true);
+    setChatPending(q);
     setChatInput("");
     try {
       const ans = await followUp(q, result, demo);
@@ -283,6 +312,7 @@ export default function App() {
       ]);
     } finally {
       setChatBusy(false);
+      setChatPending("");
     }
   }
 
@@ -1272,6 +1302,137 @@ export default function App() {
             </a>
           </p>
         </footer>
+
+        {/* Follow-up window — separate drawer, not part of the report */}
+        {chatOpen && result && (
+          <>
+            <div
+              className="backdrop-in no-print fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px]"
+              onClick={() => setChatOpen(false)}
+              aria-hidden
+            />
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Follow-up questions"
+              className="drawer-in no-print fixed top-0 right-0 z-50 flex h-dvh w-full flex-col border-l border-line shadow-2xl sm:w-[26.5rem]"
+              style={{ background: "var(--panel-bg)", backdropFilter: "blur(14px)" }}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="mono-label text-accent">Follow-up window</p>
+                  <h3 className="font-display mt-1 text-xl leading-snug font-semibold">
+                    Ask a follow-up
+                  </h3>
+                  <p className="mt-1 text-xs leading-5 text-muted">
+                    Answered only from the verified claims in this report,
+                    cited as [C#] — no new unverified facts.
+                  </p>
+                  <p className="mt-2 truncate font-mono text-[0.65rem] tracking-wider text-muted" title={result.question}>
+                    REPORT · {result.question}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setChatOpen(false)}
+                  aria-label="Close follow-up window"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-muted transition hover:border-accent hover:text-accent"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                    strokeLinecap="round" className="h-4 w-4" aria-hidden>
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+
+              <div ref={chatScrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                {chat.length === 0 && !chatBusy && (
+                  <div className="rise">
+                    <p className="text-sm leading-6 text-muted">
+                      Ask anything about this report — what a claim means, how
+                      two claims compare, what the critic rejected and why.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {["What does claim C1 mean?", "Which claim is strongest?", "What did the critic reject?"].map((sug) => (
+                        <button
+                          key={sug}
+                          onClick={() => { setChatInput(sug); chatInputRef.current?.focus(); }}
+                          className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                        >
+                          {sug}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {chat.map((turn, i) => (
+                  <div key={i} className="rise space-y-2">
+                    <div className="flex justify-end">
+                      <p className="max-w-[85%] rounded-2xl rounded-br-md border border-accent/40 bg-accent/12 px-4 py-2.5 text-sm leading-6">
+                        {turn.q}
+                      </p>
+                    </div>
+                    <div className="max-w-[92%] rounded-2xl rounded-bl-md border border-line/80 bg-bg/60 px-4 py-3">
+                      <p className="mono-label text-[0.55rem] text-accent">QuadAgent · verified claims</p>
+                      <p className="mt-1.5 text-sm leading-6">{turn.a}</p>
+                      {!turn.covered && (
+                        <div className="mt-2.5 border-t border-line/60 pt-2.5">
+                          <p className="text-xs leading-5 text-warn">
+                            Not covered by this report's verified claims.
+                          </p>
+                          <button
+                            onClick={() => { setChatOpen(false); setQuestion(turn.q); run(turn.q); }}
+                            className="mt-2 rounded-full border border-accent px-3.5 py-1.5 text-xs font-bold text-accent transition hover:bg-accent/15"
+                          >
+                            Research this fresh →
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {chatBusy && (
+                  <div className="rise space-y-2" aria-live="polite">
+                    {chatPending && (
+                      <div className="flex justify-end">
+                        <p className="max-w-[85%] rounded-2xl rounded-br-md border border-accent/40 bg-accent/12 px-4 py-2.5 text-sm leading-6">
+                          {chatPending}
+                        </p>
+                      </div>
+                    )}
+                    <p className="font-mono text-xs tracking-wider text-muted">
+                      <span className="pulse-dot mr-2 inline-block h-1.5 w-1.5 rounded-full bg-accent align-middle" />
+                      CHECKING VERIFIED CLAIMS…
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-line/70 px-5 py-4">
+                <div className="flex gap-2">
+                  <input
+                    ref={chatInputRef}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && askFollowup()}
+                    placeholder="e.g. What does claim C1 mean?"
+                    aria-label="Follow-up question"
+                    className="min-w-0 flex-1 appearance-none rounded-full border border-line bg-bg px-4 py-2.5 text-sm text-ink shadow-none outline-none ring-0 placeholder:text-muted focus:border-accent focus:outline-none focus:ring-0"
+                  />
+                  <button
+                    onClick={askFollowup}
+                    disabled={chatBusy || !chatInput.trim()}
+                    className="shrink-0 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-bg transition hover:opacity-90 disabled:opacity-50"
+                  >
+                    {chatBusy ? "Thinking…" : "Ask"}
+                  </button>
+                </div>
+                <p className="mt-2 text-center font-mono text-[0.62rem] tracking-wider text-muted">
+                  ESC OR TAP OUTSIDE TO CLOSE · ANSWERS CITE [C#]
+                </p>
+              </div>
+            </aside>
+          </>
+        )}
       </div>
     </div>
   );
