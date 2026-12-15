@@ -176,7 +176,33 @@ body {
 
 @media print {
   .no-print { display: none !important; }
-  body { background: #fff; color: #111; }
+  html[data-theme="light"], html[data-theme="dark"] {
+    --color-bg: #ffffff;
+    --color-card: #ffffff;
+    --color-line: #d8d2c2;
+    --color-accent: #0e7c78;
+    --color-ink: #111318;
+    --color-muted: #4b5568;
+    --color-good: #15803d;
+    --color-warn: #b45309;
+    --color-bad: #dc2626;
+    --panel-bg: #ffffff;
+    --glass-bg: #ffffff;
+    --term-bg: #ffffff;
+    --term-scan: transparent;
+  }
+  body { background: #fff !important; color: #111318; }
+  .backdrop::before, .backdrop::after { display: none !important; }
+  .console-panel, .glass { box-shadow: none !important; backdrop-filter: none; }
+  .terminal { border: 1px solid #d8d2c2; }
+  html[data-theme="light"] .terminal {
+    --color-ink: #111318;
+    --color-muted: #4b5568;
+    --color-accent: #0e7c78;
+    --color-warn: #b45309;
+    --color-bad: #dc2626;
+    color: #111318;
+  }
 }
 
 /* Kill browser-default input chrome (rectangle box / autofill tint) */

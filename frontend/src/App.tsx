@@ -76,10 +76,10 @@ function TrustRing({ score }: { score: number }) {
   return (
     <div className="relative h-24 w-24 shrink-0" role="img" aria-label={`Trust score ${score} out of 100`}>
       <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90">
-        <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(58,79,110,.45)" strokeWidth="7" />
+        <circle cx="42" cy="42" r={r} fill="none" stroke="var(--color-line)" strokeOpacity="0.45" strokeWidth="7" />
         <circle
           cx="42" cy="42" r={r} fill="none"
-          stroke="#5ecdc8" strokeWidth="7" strokeLinecap="round"
+          stroke="var(--color-accent)" strokeWidth="7" strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - score / 100)}
           className="ring-anim"
@@ -338,7 +338,7 @@ export default function App() {
       }}
     >
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#0b0f16]/85 backdrop-blur-sm">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-(--overlay-bg) backdrop-blur-sm">
           <div className="console-panel rounded-3xl border-2 border-dashed px-10 py-9 text-center" style={{ borderColor: "rgba(94,205,200,.7)" }}>
             <p className="mono-label text-accent">Document intake</p>
             <p className="font-display mt-2 text-3xl font-semibold">Drop to research this document</p>
