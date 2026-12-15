@@ -387,6 +387,26 @@ export default function App() {
   })();
   const landing = phase === "ask" && !result;
 
+  // Logo/brand click: back to the landing page, whatever view is showing.
+  // History is kept; report/run view state is cleared.
+  function goHome() {
+    setResult(null);
+    setPhase("ask");
+    setLog([]);
+    setChat([]);
+    setChatOpen(false);
+    setSelected(null);
+    setError("");
+    setHindi(null);
+    setReplayIdx(null);
+    setDlOpen(false);
+    setDlMsg("");
+    setShareMsg("");
+    setNavActive("");
+    window.history.replaceState(null, "", "/");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   // Header nav: the #how/#why sections only exist on the landing view, so
   // from a report/running view first return to landing, then scroll.
   function goToSection(id: string) {
@@ -455,9 +475,11 @@ export default function App() {
         {/* Nav — sticky glass console bar */}
         <header className="console-panel sticky top-3 z-30 mt-3 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
           <button
-            onClick={() => { setResult(null); setPhase("ask"); setLog([]); setChatOpen(false); }}
-            className="flex min-w-0 shrink-0 items-center gap-3 rounded-xl text-left"
-            aria-label="QuadAgent home"
+            type="button"
+            onClick={goHome}
+            className="flex min-w-0 shrink-0 cursor-pointer items-center gap-3 rounded-xl text-left transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            aria-label="QuadAgent — go to landing page"
+            title="QuadAgent home"
           >
             <img src="/logo.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
             <span className="leading-none">
