@@ -5,7 +5,6 @@ import {
   loadSharedReport,
   persistenceEnabled,
   shareReport,
-  reportMarkdown,
   uploadDocument,
   translateClaims,
   verifyClaim,
@@ -147,6 +146,8 @@ export default function App() {
   const [shareMsg, setShareMsg] = useState("");
   const [dlBusy, setDlBusy] = useState("");
   const [dlMsg, setDlMsg] = useState("");
+  const [dlOpen, setDlOpen] = useState(false);
+  const dlRef = useRef<HTMLDivElement>(null);
   const [verifyState, setVerifyState] = useState<
     { statement: string; busy: boolean; result?: VerifyResult; error?: string } | null
   >(null);
@@ -205,6 +206,22 @@ export default function App() {
     if (line.startsWith("Critic") || line.includes("✗")) return "critic";
     return "";
   })();
+
+  useEffect(() => {
+    if (!dlOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (!dlRef.current?.contains(e.target as Node)) setDlOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDlOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [dlOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -888,19 +905,6 @@ export default function App() {
                   >
                     {hindiBusy ? "Translating…" : hindi ? "English" : "हिंदी"}
                   </button>
-                  <button
-                    onClick={() => {
-                      const blob = new Blob([reportMarkdown(result)], { type: "text/markdown" });
-                      const a = document.createElement("a");
-                      a.href = URL.createObjectURL(blob);
-                      a.download = "quadagent-report.md";
-                      a.click();
-                      URL.revokeObjectURL(a.href);
-                    }}
-                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
-                  >
-                    Export .md
-                  </button>
                   {canShare && (
                     <button
                       onClick={async () => {
@@ -917,44 +921,63 @@ export default function App() {
                       Share link
                     </button>
                   )}
-                  <button
-                    disabled={dlBusy === "pdf"}
-                    onClick={async () => {
-                      setDlBusy("pdf"); setDlMsg("");
-                      try {
-                        const { downloadPdf } = await import("./download");
-                        await downloadPdf(result);
-                      } catch {
-                        setDlMsg("PDF download failed — try again, or use Print / PDF.");
-                      }
-                      setDlBusy("");
-                    }}
-                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent disabled:opacity-60"
-                  >
-                    {dlBusy === "pdf" ? "Preparing PDF…" : "Download PDF"}
-                  </button>
-                  <button
-                    disabled={dlBusy === "docx"}
-                    onClick={async () => {
-                      setDlBusy("docx"); setDlMsg("");
-                      try {
-                        const { downloadDocx } = await import("./download");
-                        await downloadDocx(result);
-                      } catch {
-                        setDlMsg("Word download failed — try again, or use PDF / Markdown.");
-                      }
-                      setDlBusy("");
-                    }}
-                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent disabled:opacity-60"
-                  >
-                    {dlBusy === "docx" ? "Preparing Word…" : "Download Word"}
-                  </button>
-                  <button
-                    onClick={() => window.print()}
-                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
-                  >
-                    Print / PDF
-                  </button>
+                  <div ref={dlRef} className="relative">
+                    <button
+                      aria-haspopup="menu"
+                      aria-expanded={dlOpen}
+                      disabled={!!dlBusy}
+                      onClick={() => setDlOpen((o) => !o)}
+                      className="flex items-center gap-1.5 rounded-full border border-accent bg-accent/10 px-3.5 py-1 text-xs font-bold text-accent transition hover:bg-accent/20 disabled:opacity-60"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+                        strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden>
+                        <path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 19h16" />
+                      </svg>
+                      {dlBusy ? `Preparing ${dlBusy === "pdf" ? "PDF" : dlBusy === "docx" ? "Word" : "Markdown"}…` : "Download"}
+                      <span aria-hidden className={`text-[0.6rem] transition-transform ${dlOpen ? "rotate-180" : ""}`}>▾</span>
+                    </button>
+                    {dlOpen && (
+                      <div role="menu" aria-label="Download report"
+                        className="console-panel absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-2xl p-1.5 shadow-2xl">
+                        {([
+                          ["pdf", "PDF document", ".pdf — branded, print-ready"],
+                          ["docx", "Word document", ".docx — editable"],
+                          ["md", "Markdown", ".md — plain text"],
+                        ] as const).map(([kind, label, sub]) => (
+                          <button
+                            key={kind}
+                            role="menuitem"
+                            onClick={async () => {
+                              setDlOpen(false);
+                              setDlBusy(kind); setDlMsg("");
+                              try {
+                                const dl = await import("./download");
+                                if (kind === "pdf") await dl.downloadPdf(result);
+                                else if (kind === "docx") await dl.downloadDocx(result);
+                                else dl.downloadMarkdown(result);
+                              } catch {
+                                setDlMsg(`${label} download failed — try again, or pick another format.`);
+                              }
+                              setDlBusy("");
+                            }}
+                            className="flex w-full flex-col items-start rounded-xl px-3 py-2 text-left transition hover:bg-accent/10"
+                          >
+                            <span className="text-sm font-bold text-ink">{label}</span>
+                            <span className="text-xs text-muted">{sub}</span>
+                          </button>
+                        ))}
+                        <div className="mx-2 my-1 border-t border-line/70" />
+                        <button
+                          role="menuitem"
+                          onClick={() => { setDlOpen(false); window.print(); }}
+                          className="flex w-full flex-col items-start rounded-xl px-3 py-2 text-left transition hover:bg-accent/10"
+                        >
+                          <span className="text-sm font-bold text-ink">Print</span>
+                          <span className="text-xs text-muted">browser print dialog</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
