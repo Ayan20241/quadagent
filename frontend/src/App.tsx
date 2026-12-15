@@ -1057,28 +1057,62 @@ export default function App() {
         {/* Landing sections */}
         {landing && (
           <>
-            <section className="rise rise-2 mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 text-center sm:grid-cols-4">
-              {[
-                ["4", "specialist agents"],
-                ["3", "critic panel models"],
-                ["100%", "claims verified"],
-                ["0", "unverified claims ship"],
-              ].map(([num, label]) => (
-                <div key={label} className="glass rounded-3xl px-3 py-5">
-                  <p className="font-display text-3xl font-semibold text-accent">{num}</p>
-                  <p className="mt-1 text-xs text-muted">{label}</p>
+            <section className="rise rise-2 mx-auto mt-14 max-w-3xl">
+              {/* Console preview */}
+              <div className="console-panel overflow-hidden rounded-3xl">
+                <div className="flex items-center gap-2 border-b border-line/70 bg-black/30 px-4 py-2.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-bad/70" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-good/70" />
+                  <span className="mono-label ml-2 text-muted">agent-room — preview</span>
+                  <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[0.65rem] font-bold tracking-[0.18em] text-accent">
+                    <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" /> LIVE
+                  </span>
                 </div>
-              ))}
+                <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+                  {AGENTS.map((agent, i) => (
+                    <div key={agent.node} className="rounded-2xl border border-line/70 bg-bg/50 p-3.5"
+                      style={agent.node === "critic" ? { borderColor: "rgba(248,113,113,.55)" } : agent.node === "planner" ? { borderColor: "rgba(94,205,200,.7)" } : undefined}>
+                      <p className="mono-label text-[0.55rem] text-muted">AGT-0{i + 1}</p>
+                      <p className="font-display mt-1.5 text-base font-semibold">{agent.name}</p>
+                      <p className={`mt-1 font-mono text-[0.62rem] font-bold tracking-wider ${
+                        agent.node === "critic" ? "text-bad" : agent.node === "planner" ? "text-accent" : "text-muted"
+                      }`}>
+                        {["● ACTIVE", "15 SOURCES", "6 CLAIMS", "4 REJECTED"][i]}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="terminal border-t border-line/70 px-4 py-3 font-mono text-xs leading-6">
+                  <p className="text-muted"><span className="mr-2 text-accent/60">&gt;</span>planner: 4 sub-questions</p>
+                  <p className="text-bad"><span className="mr-2 text-accent/60">&gt;</span>critic: ✗ unsupported attribution caught</p>
+                  <p className="font-bold text-accent"><span className="mr-2 text-accent/60">&gt;</span>final: 4 verified · 0 dropped</p>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+                {[
+                  ["4", "specialist agents"],
+                  ["3", "critic panel models"],
+                  ["100%", "claims verified"],
+                  ["0", "unverified claims ship"],
+                ].map(([num, label]) => (
+                  <div key={label} className="console-panel rounded-2xl px-3 py-5">
+                    <p className="font-display text-3xl font-semibold text-accent">{num}</p>
+                    <p className="mono-label mt-1.5 text-[0.55rem] text-muted">{label}</p>
+                  </div>
+                ))}
+              </div>
             </section>
 
             <section id="how" className="mt-24 scroll-mt-10">
-              <p className="text-center text-xs font-bold tracking-[0.22em] text-accent">HOW IT WORKS</p>
+              <p className="mono-label text-center text-accent">— How it works —</p>
               <h2 className="font-display mx-auto mt-3 max-w-2xl text-center text-4xl font-semibold leading-tight">
                 A newsroom, not a chatbot.
               </h2>
               <div className="relative mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {AGENTS.map((agent, i) => (
-                  <div key={agent.node} className="glass group rounded-3xl p-6 transition hover:-translate-y-1 hover:border-accent/50">
+                  <div key={agent.node} className="console-panel group rounded-3xl p-6 transition hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                       <span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent/12 text-accent ring-1 ring-accent/35">
                         <AgentIcon d={agent.icon} />
@@ -1104,7 +1138,7 @@ export default function App() {
             <section id="why" className="mt-24 scroll-mt-10">
               <div className="grid items-center gap-10 lg:grid-cols-2">
                 <div>
-                  <p className="text-xs font-bold tracking-[0.22em] text-accent">WHY VERIFICATION MATTERS</p>
+                  <p className="mono-label text-accent">— Why verification matters —</p>
                   <h2 className="font-display mt-3 text-4xl font-semibold leading-tight">
                     Citation is not verification.
                   </h2>
@@ -1118,8 +1152,8 @@ export default function App() {
                     dropped claims are disclosed, never hidden.
                   </p>
                 </div>
-                <div className="glass rounded-3xl p-6">
-                  <p className="text-xs font-bold tracking-wide text-muted">A REAL CATCH, FROM A LIVE RUN</p>
+                <div className="console-panel rounded-3xl p-6">
+                  <p className="mono-label text-muted">Case file — a real catch, from a live run</p>
                   <p className="font-display mt-3 text-lg leading-7">
                     “RBI data shows UPI accounted for about 83.7% of India's
                     total digital payment volume.”
@@ -1144,7 +1178,33 @@ export default function App() {
             </section>
 
             <section className="mt-24">
-              <p className="text-center text-xs font-bold tracking-[0.22em] text-accent">BUILT FOR TRUST</p>
+              <div className="console-panel mx-auto max-w-3xl rounded-[2rem] px-6 py-10 text-center sm:px-10">
+                <p className="mono-label text-accent">— Measured, not marketed —</p>
+                <h2 className="font-display mx-auto mt-3 max-w-xl text-4xl font-semibold leading-tight">
+                  Unsupported claims, <em className="gradient-text">counted.</em>
+                </h2>
+                <div className="mx-auto mt-8 grid max-w-lg grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-bad/35 bg-bad/5 px-4 py-5">
+                    <p className="font-display text-4xl font-bold text-bad"><CountUp value={54} suffix=".2%" /></p>
+                    <p className="mono-label mt-2 text-[0.55rem] text-muted">Single-model baseline<br />unsupported</p>
+                  </div>
+                  <div className="rounded-2xl border border-accent/40 bg-accent/5 px-4 py-5">
+                    <p className="font-display text-4xl font-bold text-accent"><CountUp value={5} suffix=".6%" /></p>
+                    <p className="mono-label mt-2 text-[0.55rem] text-muted">QuadAgent<br />unsupported</p>
+                  </div>
+                </div>
+                <p className="mt-5 font-mono text-[0.68rem] tracking-wider text-muted">
+                  PARTIAL RESULTS · 3 OF 50 QUESTIONS · SAME SOURCES, SAME JUDGE
+                </p>
+                <a href="/benchmark"
+                  className="mt-5 inline-block rounded-full border border-accent/60 bg-accent/10 px-5 py-2.5 font-mono text-[0.68rem] font-bold tracking-wider text-accent transition hover:bg-accent/20">
+                  OPEN BENCHMARK →
+                </a>
+              </div>
+            </section>
+
+            <section className="mt-24">
+              <p className="mono-label text-center text-accent">— Built for trust —</p>
               <h2 className="font-display mx-auto mt-3 max-w-2xl text-center text-4xl font-semibold leading-tight">
                 Every number traceable. Every rejection visible.
               </h2>
@@ -1157,7 +1217,7 @@ export default function App() {
                   ["Dropped-claim disclosure", "What didn't survive is shown with reasons. Transparency is a feature, not a footnote."],
                   ["Follow-ups, grounded", "Ask about the report and answers cite only verified claims — never fresh hallucinations."],
                 ].map(([title, body]) => (
-                  <div key={title} className="glass rounded-3xl p-6 transition hover:border-accent/50">
+                  <div key={title} className="console-panel rounded-3xl p-6 transition hover:-translate-y-0.5">
                     <h3 className="font-bold">{title}</h3>
                     <p className="mt-2 text-sm leading-6 text-muted">{body}</p>
                   </div>
@@ -1197,9 +1257,10 @@ export default function App() {
         )}
 
         <footer className="mt-20 border-t border-line/60 pt-8 text-center">
-          <p className="font-display text-lg">
-            Quad<span className="text-accent">Agent</span>
+          <p className="font-display text-xl font-bold">
+            Quad<span className="text-accent italic">Agent</span>
           </p>
+          <p className="mono-label mt-2 text-muted">No claim ships unverified</p>
           <p className="mt-2 text-xs leading-5 text-muted">
             Planner · Retriever · Writer · Critic — no claim ships unverified.
             <br />
