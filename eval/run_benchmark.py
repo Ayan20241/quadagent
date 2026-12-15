@@ -108,7 +108,12 @@ def main() -> int:
     rows = []
     for i, question in enumerate(questions, 1):
         print(f"[{i}/{len(questions)}] {question}", flush=True)
-        row = run_one(question, llm, fast, search)
+        try:
+            row = run_one(question, llm, fast, search)
+        except Exception as exc:
+            # Free-tier quotas run out mid-benchmark; keep partial results.
+            print(f"    stopped: {exc}", flush=True)
+            break
         rows.append(row)
         print(
             f"    baseline unsupported {row['baseline']['unsupported']}/"

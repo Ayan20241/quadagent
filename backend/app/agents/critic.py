@@ -81,12 +81,50 @@ def check_counter_evidence(
     return bool(data.get("contradicted")), str(data.get("reason", "")).strip()
 
 
+BATCH_SYSTEM = """You are the CRITIC agent in a research system. Your job is to
+try to DISPROVE claims, not to agree with them.
+You are given numbered claims, each with the exact quote cited for it.
+Judge each strictly: does the quote, on its own, fully support the claim?
+- Claim says more than the quote (bigger numbers, stronger wording,
+  wider scope) -> UNSUPPORTED
+- Quote is about a different fact -> UNSUPPORTED
+- Quote too vague to decide -> NEEDS_MORE_EVIDENCE
+- Quote directly establishes the claim -> SUPPORTED
+Reply with ONLY a JSON array, one object per claim, same order:
+[{"verdict": "...", "reason": "one sentence"}]"""
+
+
+def judge_batch(llm: LLM, claims: list[Claim]) -> list[tuple[str, str]]:
+    """One judge call for all claims — free-tier request limits make
+    per-claim judging wasteful. Falls back to per-claim on bad output."""
+    from app.llm import parse_json_list
+
+    listing = "\n\n".join(
+        f"{i + 1}. Claim: {c.text}\n   Cited quote: \"{c.quote}\""
+        for i, c in enumerate(claims)
+    )
+    raw = llm.complete(BATCH_SYSTEM, listing)
+    items = parse_json_list(raw)
+    if len(items) != len(claims) or not all(
+        isinstance(it, dict) for it in items
+    ):
+        return [judge_entailment(llm, c) for c in claims]
+    verdicts = []
+    for item in items:
+        verdict = str(item.get("verdict", "")).upper()
+        if verdict not in (SUPPORTED, UNSUPPORTED, NEEDS_MORE_EVIDENCE):
+            verdict = NEEDS_MORE_EVIDENCE
+        verdicts.append((verdict, str(item.get("reason", "")).strip()))
+    return verdicts
+
+
 def review(
     llm: LLM, search: SearchProvider, claims: list[Claim], sources: list[Source]
 ) -> list[Claim]:
     """Apply verdicts in place and return the claims."""
-    for claim in claims:
-        verdict, reason = judge_entailment(llm, claim)
+    if not claims:
+        return claims
+    for claim, (verdict, reason) in zip(claims, judge_batch(llm, claims)):
         if verdict == SUPPORTED:
             contradicted, counter_reason = check_counter_evidence(
                 llm, search, claim

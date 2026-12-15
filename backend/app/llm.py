@@ -97,6 +97,25 @@ class FakeLLM:
             return json.dumps(
                 {"contradicted": False, "reason": "No contradicting source found"}
             )
+        if "numbered claims" in system:
+            import re
+
+            parts = re.split(r"\n\n(?=\d+\. Claim:)", user)
+            return json.dumps(
+                [
+                    {
+                        "verdict": "UNSUPPORTED",
+                        "reason": "Quote says 'majority', claim invents a "
+                        "precise 90% figure",
+                    }
+                    if "90%" in part
+                    else {
+                        "verdict": "SUPPORTED",
+                        "reason": "Quote directly states the claim",
+                    }
+                    for part in parts
+                ]
+            )
         if "CRITIC" in system:
             if "90%" in user:
                 return json.dumps(
