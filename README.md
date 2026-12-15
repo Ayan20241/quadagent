@@ -4,6 +4,8 @@
 
 # QuadAgent — Self-Verifying Research Analyst
 
+[![CI](https://github.com/Ayan20241/quadagent/actions/workflows/ci.yml/badge.svg)](https://github.com/Ayan20241/quadagent/actions/workflows/ci.yml)
+
 A multi-agent research system where **every factual claim must cite a retrieved source — and survive an adversarial critic agent that tries to disprove it** before the report is published.
 
 > AI chatbots answer fluently but hallucinate facts and invent citations. Citation is not verification: a model can cite a real source for a claim the source never made. QuadAgent closes that gap with adversarial verification built into the pipeline.
