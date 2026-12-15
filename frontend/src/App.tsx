@@ -75,6 +75,25 @@ export default function App() {
   const [docTitle, setDocTitle] = useState("");
   const [docWeb, setDocWeb] = useState(true);
   const [docMsg, setDocMsg] = useState("");
+  const [dragging, setDragging] = useState(false);
+
+  async function attachFile(f: File) {
+    if (!/\.(pdf|txt|md)$/i.test(f.name)) {
+      setDocOpen(true);
+      setDocMsg("Only PDF, .txt, or .md files can be attached.");
+      return;
+    }
+    setDocOpen(true);
+    setDocMsg("Reading file…");
+    try {
+      const up = await uploadDocument(f);
+      setDocText(up.text);
+      setDocTitle(up.title);
+      setDocMsg(`Attached: ${up.title} (${up.text.length.toLocaleString()} chars)`);
+    } catch (err) {
+      setDocMsg(err instanceof Error ? err.message : "Upload failed.");
+    }
+  }
   const [canShare, setCanShare] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
   const [verifyState, setVerifyState] = useState<
@@ -331,6 +350,14 @@ export default function App() {
             </button>
             {docOpen && (
               <div className="glass rise mt-3 space-y-3 rounded-3xl p-5 text-left">
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                  onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) void attachFile(f); }}
+                  className={`rounded-2xl border-2 border-dashed px-5 py-6 text-center transition ${dragging ? "border-accent bg-accent/10" : "border-line"}`}
+                >
+                  <p className="text-sm font-semibold text-ink">Drag &amp; drop a PDF or text file here</p>
+                  <p className="mt-1 text-xs text-muted">…or drop it anywhere on the page. Max 10 MB.</p>
+                </div>
                 <input
                   value={docUrl}
                   onChange={(e) => setDocUrl(e.target.value)}
@@ -353,18 +380,9 @@ export default function App() {
                       type="file"
                       accept=".pdf,.txt,.md"
                       className="hidden"
-                      onChange={async (e) => {
+                      onChange={(e) => {
                         const f = e.target.files?.[0];
-                        if (!f) return;
-                        setDocMsg("Reading file…");
-                        try {
-                          const up = await uploadDocument(f);
-                          setDocText(up.text);
-                          setDocTitle(up.title);
-                          setDocMsg(`Attached: ${up.title} (${up.text.length.toLocaleString()} chars)`);
-                        } catch (err) {
-                          setDocMsg(err instanceof Error ? err.message : "Upload failed.");
-                        }
+                        if (f) void attachFile(f);
                       }}
                     />
                   </label>
