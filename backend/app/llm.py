@@ -116,6 +116,20 @@ class FakeLLM:
                     },
                 ]
             )
+        if "TRANSLATOR" in system:
+            import re
+
+            lines = [re.sub(r"^\d+\.\s*", "", ln) for ln in user.splitlines() if ln.strip()]
+            demo_hi = {
+                "16.7 billion": "UPI ने अक्टूबर 2026 में 16.7 अरब लेनदेन संसाधित किए।",
+                "7 countries": "UPI भारत के बाहर 7 देशों में स्वीकार किया जाता है।",
+                "majority": "UPI भारत में डिजिटल भुगतान मात्रा का अधिकांश हिस्सा है।",
+            }
+            out = []
+            for ln in lines:
+                out.append(next((v for k, v in demo_hi.items() if k in ln),
+                                "हिंदी अनुवाद (डेमो): " + ln))
+            return json.dumps(out, ensure_ascii=False)
         if "FOLLOW-UP" in system:
             # Demo follow-up: answer from claim 1 if the question mentions
             # transactions/UPI volume, else honestly not covered.

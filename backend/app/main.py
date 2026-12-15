@@ -100,3 +100,31 @@ class FollowupRequest(BaseModel):
 def followup(req: FollowupRequest) -> dict:
     llm, _search, _mode, fast, _panel = _providers(req.demo)
     return answer_followup(fast or llm, req.question, req.claims, req.sources)
+
+
+class TranslateRequest(BaseModel):
+    texts: list[str]
+    target: str = "Hindi"
+    demo: bool = False
+
+
+@app.post("/translate")
+def translate(req: TranslateRequest) -> dict:
+    """Translate verified claim texts for display. Quotes/citations stay
+    in the original language — only the claim rendering changes."""
+    llm, _s, _m, fast, _p = _providers(req.demo)
+    judge = fast or llm
+    listing = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(req.texts))
+    raw = judge.complete(
+        f"You are a TRANSLATOR. Translate each numbered line into "
+        f"{req.target} (Devanagari script for Hindi). Keep numbers, names "
+        f"and percentages exact. Reply with ONLY a JSON array of strings, "
+        f"same order, no numbering.",
+        listing,
+    )
+    from app.llm import parse_json_list
+
+    items = parse_json_list(raw)
+    if len(items) != len(req.texts):
+        return {"translations": req.texts, "translated": False}
+    return {"translations": [str(x) for x in items], "translated": True}

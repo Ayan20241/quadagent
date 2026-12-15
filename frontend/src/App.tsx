@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   followUp,
+  reportMarkdown,
+  translateClaims,
   streamResearch,
   type Claim,
   type ResearchResult,
@@ -59,6 +61,8 @@ export default function App() {
   const [chat, setChat] = useState<{ q: string; a: string; covered: boolean }[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [hindi, setHindi] = useState<string[] | null>(null);
+  const [hindiBusy, setHindiBusy] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -82,6 +86,7 @@ export default function App() {
     if (!trimmed || phase === "running") return;
     setPhase("running");
     setResult(null);
+    setHindi(null);
     setChat([]);
     setSelected(null);
     setError("");
@@ -323,9 +328,43 @@ export default function App() {
                     {result.question}
                   </h2>
                 </div>
-                <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">
-                  {result.mode} mode
-                </span>
+                <div className="no-print flex flex-wrap gap-2">
+                  <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">
+                    {result.mode} mode
+                  </span>
+                  <button
+                    onClick={async () => {
+                      if (hindi) { setHindi(null); return; }
+                      setHindiBusy(true);
+                      try {
+                        setHindi(await translateClaims(result.claims.map((c) => c.text), demo));
+                      } catch { setHindi(null); }
+                      setHindiBusy(false);
+                    }}
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                  >
+                    {hindiBusy ? "Translating…" : hindi ? "English" : "हिंदी"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const blob = new Blob([reportMarkdown(result)], { type: "text/markdown" });
+                      const a = document.createElement("a");
+                      a.href = URL.createObjectURL(blob);
+                      a.download = "quadagent-report.md";
+                      a.click();
+                      URL.revokeObjectURL(a.href);
+                    }}
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                  >
+                    Export .md
+                  </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                  >
+                    Print / PDF
+                  </button>
+                </div>
               </div>
 
               {result.summary && (
@@ -378,7 +417,7 @@ export default function App() {
                   <li key={i} className="rounded-2xl border border-line/60 bg-bg/40 p-4 transition hover:border-line">
                     <p className="font-display text-[1.05rem] leading-7">
                       <span className="mr-2 font-mono text-xs text-accent">C{i + 1}</span>
-                      {claim.text}{" "}
+                      {hindi ? (hindi[i] ?? claim.text) : claim.text}{" "}
                       <button
                         onClick={() => setSelected(selected === claim ? null : claim)}
                         className="rounded-md bg-accent/15 px-1.5 py-0.5 align-middle font-sans text-xs font-bold text-accent transition hover:bg-accent/30"
