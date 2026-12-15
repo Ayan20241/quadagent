@@ -79,3 +79,15 @@ def test_rate_limit_endpoint_429(monkeypatch):
     r = client.post("/research", json={**body, "question": "another unique probe"})
     assert r.status_code == 429
     assert "wait a minute" in r.json()["detail"]
+
+
+def test_metrics_snapshot():
+    from app import metrics
+    from app.models import VerificationStats
+    metrics.record_run("demo", 1.5, VerificationStats(supported=3, unsupported=1))
+    metrics.record_run("demo", 0, cached=True)
+    snap = metrics.snapshot()
+    assert snap["total_runs"] >= 2
+    assert snap["verdicts"]["supported"] >= 3
+    assert snap["latency_seconds"]["p95"] >= snap["latency_seconds"]["p50"]
+    assert "research_cache" in snap and "uptime_seconds" in snap

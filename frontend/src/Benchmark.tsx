@@ -22,6 +22,21 @@ interface BenchData {
   }[];
 }
 
+interface Metrics {
+  uptime_seconds: number;
+  total_runs: number;
+  runs: Record<string, number>;
+  latency_seconds: { avg: number; p50: number; p95: number; samples: number };
+  verdicts: Record<string, number>;
+  quota_errors: number;
+  research_cache: { hit_rate: number; hits: number; misses: number };
+  rate_limit_rejected: number;
+}
+
+const API_BASE =
+  (import.meta.env.VITE_API_BASE as string | undefined) ??
+  "http://localhost:8000";
+
 function pct(rate: number | null) {
   return rate === null ? "—" : `${Math.round(rate * 100)}%`;
 }
@@ -29,6 +44,14 @@ function pct(rate: number | null) {
 export default function Benchmark() {
   const [data, setData] = useState<BenchData | null>(null);
   const [missing, setMissing] = useState(false);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/metrics`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setMetrics)
+      .catch(() => setMetrics(null));
+  }, []);
 
   useEffect(() => {
     fetch("/benchmark.json")
@@ -138,6 +161,35 @@ export default function Benchmark() {
                   </tbody>
                 </table>
               </div>
+            )}
+
+            {metrics && (
+              <section className="console-panel mt-10 rounded-3xl p-6">
+                <h2 className="mono-label text-[0.65rem] text-accent">
+                  Live system metrics · since last deploy
+                </h2>
+                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  {[
+                    ["Research runs", String(metrics.total_runs)],
+                    ["Latency p50 / p95", `${metrics.latency_seconds.p50}s / ${metrics.latency_seconds.p95}s`],
+                    ["Cache hit rate", `${Math.round(metrics.research_cache.hit_rate * 100)}%`],
+                    ["Quota errors", String(metrics.quota_errors)],
+                    ["Claims supported", String(metrics.verdicts.supported ?? 0)],
+                    ["Claims rejected", String((metrics.verdicts.unsupported ?? 0) + (metrics.verdicts.contradicted ?? 0))],
+                    ["Rate-limit rejects", String(metrics.rate_limit_rejected)],
+                    ["Uptime", `${Math.floor(metrics.uptime_seconds / 60)}m`],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <div className="font-display text-2xl font-bold">{value}</div>
+                      <div className="mt-1 text-xs text-muted">{label}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-4 text-xs leading-5 text-muted">
+                  From the public <span className="font-mono">/metrics</span> endpoint —
+                  process-local counters, reset on redeploy (free-tier scope, stated honestly).
+                </p>
+              </section>
             )}
 
             <p className="mt-8 text-xs leading-5 text-muted">
