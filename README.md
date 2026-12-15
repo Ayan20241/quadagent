@@ -40,7 +40,7 @@ User question
 - **Search:** Tavily API
 - **Database:** Supabase (Postgres + pgvector)
 - **Frontend:** React + TypeScript + Tailwind CSS, live agent-activity feed via SSE
-- **Deploy:** Vercel (frontend) + Railway/Render (backend), Docker
+- **Deploy:** Vercel (frontend) + Render free tier (backend), Docker — zero cost
 
 ## Evaluation
 

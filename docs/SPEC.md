@@ -90,7 +90,7 @@ User question
 | Queue/cache | Redis (Upstash free tier) | Long-running research jobs, search-result caching |
 | Frontend | **React + TypeScript + Tailwind** | Your stack; live agent-activity feed via WebSocket/SSE |
 | Auth | Google OAuth + JWT | Same pattern as Locora/DevDock |
-| Deploy | Vercel (frontend) + Railway/Render (backend) + Docker | Free/cheap, production-shaped |
+| Deploy | Vercel (frontend) + Render free tier (backend) + Docker — zero-cost constraint: all services on free tiers | Free/cheap, production-shaped |
 | Observability | LangSmith or custom trace table | Per-run cost, latency, verdict stats |
 
 **Key UI idea:** a live "agent room" view — watch planner → retriever → writer → critic work in real time, see claims get accepted/rejected with reasons. This demo moment is what makes the project memorable in interviews and on LinkedIn.
