@@ -118,16 +118,64 @@ def judge_batch(llm: LLM, claims: list[Claim]) -> list[tuple[str, str]]:
     return verdicts
 
 
+def _aggregate(votes: list[str]) -> str:
+    """Majority verdict; tie or no clear majority -> NEEDS_MORE_EVIDENCE
+    (an undecided panel has not verified anything)."""
+    if not votes:
+        return NEEDS_MORE_EVIDENCE
+    counts = {v: votes.count(v) for v in set(votes)}
+    top = max(counts.values())
+    winners = [v for v, n in counts.items() if n == top]
+    if len(winners) != 1 or top * 2 <= len(votes):
+        return NEEDS_MORE_EVIDENCE
+    return winners[0]
+
+
 def review(
-    llm: LLM, search: SearchProvider, claims: list[Claim], sources: list[Source]
+    llm,
+    search: SearchProvider,
+    claims: list[Claim],
+    sources: list[Source],
 ) -> list[Claim]:
-    """Apply verdicts in place and return the claims."""
+    """Apply verdicts in place and return the claims.
+
+    `llm` may be one judge or a panel (list) of judges from different
+    model families. Each judge votes batched (one call per judge);
+    majority wins. A judge that errors (quota exhausted on every
+    fallback) is skipped — the panel degrades, it does not fail."""
     if not claims:
         return claims
-    for claim, (verdict, reason) in zip(claims, judge_batch(llm, claims)):
+    judges = llm if isinstance(llm, list) else [llm]
+    per_judge: list[tuple[str, list[tuple[str, str]]]] = []
+    last_error: Exception | None = None
+    for judge in judges:
+        try:
+            verdicts = judge_batch(judge, claims)
+        except Exception as exc:  # quota-exhausted judge: skip, keep panel
+            last_error = exc
+            continue
+        per_judge.append((getattr(judge, "model_name", "judge"), verdicts))
+    if not per_judge:
+        raise last_error  # type: ignore[misc]
+
+    for i, claim in enumerate(claims):
+        votes = [
+            {"model": name, "verdict": verdicts[i][0], "reason": verdicts[i][1]}
+            for name, verdicts in per_judge
+        ]
+        claim.panel_votes = votes
+        verdict = _aggregate([v["verdict"] for v in votes])
+        # Reason: first judge that voted the winning way.
+        reason = next(
+            (v["reason"] for v in votes if v["verdict"] == verdict),
+            votes[0]["reason"],
+        )
+        if verdict == NEEDS_MORE_EVIDENCE and len(votes) > 1:
+            tally = ", ".join(f"{v['model'].split('/')[-1]}: {v['verdict']}" for v in votes)
+            reason = f"Critic panel split ({tally})"
         if verdict == SUPPORTED:
             contradicted, counter_reason = check_counter_evidence(
-                llm, search, claim
+                judges[0], search, claim
             )
             if contradicted:
                 verdict, reason = CONTRADICTED, counter_reason

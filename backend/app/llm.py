@@ -20,6 +20,9 @@ class GroqLLM:
         from groq import Groq
 
         self._client = Groq(api_key=api_key)
+        self.model_name = model
+        self.calls = 0
+        self.models_used: list[str] = []
         self._models = [model] + [m for m in self.FALLBACKS if m != model]
 
     def complete(self, system: str, user: str) -> str:
@@ -41,6 +44,9 @@ class GroqLLM:
                         ],
                         temperature=0.2,
                     )
+                    self.calls += 1
+                    if model not in self.models_used:
+                        self.models_used.append(model)
                     return resp.choices[0].message.content or ""
                 except RateLimitError as exc:
                     last_error = exc
@@ -58,7 +64,12 @@ class FakeLLM:
     - writer overstates one claim beyond its quote (critic: UNSUPPORTED)
     - writer revises it to match the quote (critic: SUPPORTED)"""
 
+    model_name = "demo-fake"
+    calls = 0
+    models_used: list[str] = ["demo-fake"]
+
     def complete(self, system: str, user: str) -> str:
+        self.calls += 1
         if "PLANNER" in system:
             return json.dumps(
                 [

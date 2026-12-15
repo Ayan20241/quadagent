@@ -35,12 +35,18 @@ class ResearchRequest(BaseModel):
 
 def _providers(demo: bool):
     if demo or not settings.live_ready:
-        return FakeLLM(), FakeSearch(), "demo", None
+        return FakeLLM(), FakeSearch(), "demo", None, None
+    panel = None
+    if settings.panel_enabled and settings.panel_models:
+        panel = [
+            GroqLLM(settings.groq_api_key, m) for m in settings.panel_models
+        ]
     return (
         GroqLLM(settings.groq_api_key, settings.model),
         TavilySearch(settings.tavily_api_key),
         "live",
         GroqLLM(settings.groq_api_key, settings.fast_model),
+        panel,
     )
 
 
@@ -51,18 +57,18 @@ def health() -> dict:
 
 @app.post("/research", response_model=ResearchResult)
 def research(req: ResearchRequest) -> ResearchResult:
-    llm, search, mode, fast = _providers(req.demo)
-    return run_research(req.question, llm, search, mode=mode, fast_llm=fast)
+    llm, search, mode, fast, panel = _providers(req.demo)
+    return run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel)
 
 
 @app.post("/research/stream")
 def research_stream(req: ResearchRequest) -> StreamingResponse:
-    llm, search, mode, fast = _providers(req.demo)
+    llm, search, mode, fast, panel = _providers(req.demo)
 
     def events():
         try:
             for event in stream_research(
-                req.question, llm, search, mode=mode, fast_llm=fast
+                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel
             ):
                 if event["type"] == "result":
                     payload = {
@@ -92,5 +98,5 @@ class FollowupRequest(BaseModel):
 
 @app.post("/followup")
 def followup(req: FollowupRequest) -> dict:
-    llm, _search, _mode, fast = _providers(req.demo)
+    llm, _search, _mode, fast, _panel = _providers(req.demo)
     return answer_followup(fast or llm, req.question, req.claims, req.sources)

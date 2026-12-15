@@ -25,6 +25,7 @@ class Claim(BaseModel):
     # Critic (Phase 2)
     verdict: str = ""  # SUPPORTED | UNSUPPORTED | CONTRADICTED | NEEDS_MORE_EVIDENCE
     verdict_reason: str = ""
+    panel_votes: list[dict] = Field(default_factory=list)  # [{model, verdict, reason}]
     round: int = 0  # revision round in which this version was written
 
 

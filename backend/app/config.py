@@ -14,6 +14,19 @@ class Settings:
     # different model than the writer reduces shared blind spots.
     fast_model: str = os.getenv("QUADAGENT_FAST_MODEL", "openai/gpt-oss-20b")
 
+    # Multi-model critic panel: different model families vote on every
+    # claim (batched per model). Majority wins; tie/unclear ->
+    # NEEDS_MORE_EVIDENCE. A quota-exhausted judge is skipped.
+    panel_enabled: bool = os.getenv("QUADAGENT_PANEL", "1") not in ("0", "false")
+    panel_models: list[str] = [
+        m.strip()
+        for m in os.getenv(
+            "QUADAGENT_PANEL_MODELS",
+            "openai/gpt-oss-20b,openai/gpt-oss-120b,qwen/qwen3.8-27b",
+        ).split(",")
+        if m.strip()
+    ]
+
     # Hard budgets per run — enforced in code, not prompts.
     max_sub_questions: int = int(os.getenv("QUADAGENT_MAX_SUB_QUESTIONS", "5"))
     max_sources_per_question: int = int(

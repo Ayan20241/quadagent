@@ -37,7 +37,7 @@ class RunState(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None):
+def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, panel_llms: list | None = None):
     fast = fast_llm or llm
     def planner_node(state: RunState) -> RunState:
         subs = planner.plan(fast, state["question"])
@@ -75,7 +75,7 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None):
 
     def critic_node(state: RunState) -> RunState:
         stats = state["stats"]
-        reviewed = critic.review(fast, search, state["pending"], state["sources"])
+        reviewed = critic.review(panel_llms or fast, search, state["pending"], state["sources"])
         stats.claims_checked += len(reviewed)
         supported = [c for c in reviewed if c.verdict == SUPPORTED]
         rejected = [c for c in reviewed if c.verdict != SUPPORTED]
@@ -183,8 +183,9 @@ def run_research(
     search: SearchProvider,
     mode: str = "live",
     fast_llm: LLM | None = None,
+    panel_llms: list | None = None,
 ) -> ResearchResult:
-    final = build_graph(llm, search, fast_llm).invoke(
+    final = build_graph(llm, search, fast_llm, panel_llms).invoke(
         {"question": question, "log": []}
     )
     return ResearchResult(
@@ -205,11 +206,12 @@ def stream_research(
     search: SearchProvider,
     mode: str = "live",
     fast_llm: LLM | None = None,
+    panel_llms: list | None = None,
 ):
     """Yield progress events as each agent finishes, then the final result.
     Events: {"type": "log", "node": str, "lines": [str]}
             {"type": "result", "result": ResearchResult}"""
-    graph = build_graph(llm, search, fast_llm)
+    graph = build_graph(llm, search, fast_llm, panel_llms)
     state: dict = {"question": question, "log": []}
     sent = 0
     for update in graph.stream(state, stream_mode="updates"):
