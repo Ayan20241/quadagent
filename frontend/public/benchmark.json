@@ -1,0 +1,88 @@
+{
+  "mode": "live",
+  "total_questions": 50,
+  "completed_questions": 3,
+  "partial": true,
+  "baseline": {
+    "questions": 3,
+    "claims": 24,
+    "unsupported": 13,
+    "unsupported_rate": 0.542,
+    "avg_seconds": 27.5
+  },
+  "quadagent": {
+    "questions": 3,
+    "claims": 18,
+    "unsupported": 1,
+    "unsupported_rate": 0.056,
+    "avg_seconds": 60.5
+  },
+  "rows": [
+    {
+      "question": "What is the current market share of UPI in India?",
+      "baseline": {
+        "claims": 6,
+        "supported": 2,
+        "unsupported": 4,
+        "unsupported_rate": 0.667,
+        "citation_failures": 2,
+        "seconds": 5.6
+      },
+      "quadagent": {
+        "claims": 5,
+        "supported": 4,
+        "unsupported": 1,
+        "unsupported_rate": 0.2,
+        "citation_failures": 0,
+        "seconds": 52.9,
+        "drafted": 7,
+        "caught_by_critic": 2,
+        "dropped": 2
+      }
+    },
+    {
+      "question": "How many people use WhatsApp worldwide?",
+      "baseline": {
+        "claims": 7,
+        "supported": 5,
+        "unsupported": 2,
+        "unsupported_rate": 0.286,
+        "citation_failures": 1,
+        "seconds": 34.9
+      },
+      "quadagent": {
+        "claims": 8,
+        "supported": 8,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 59.3,
+        "drafted": 9,
+        "caught_by_critic": 1,
+        "dropped": 0
+      }
+    },
+    {
+      "question": "What is the population of Mumbai?",
+      "baseline": {
+        "claims": 11,
+        "supported": 4,
+        "unsupported": 7,
+        "unsupported_rate": 0.636,
+        "citation_failures": 3,
+        "seconds": 42.1
+      },
+      "quadagent": {
+        "claims": 5,
+        "supported": 5,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 69.2,
+        "drafted": 7,
+        "caught_by_critic": 0,
+        "dropped": 1
+      }
+    }
+  ]
+}
