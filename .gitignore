@@ -20,3 +20,4 @@ dist/
 *.tsbuildinfo
 
 eval/results.json
+!.env.production
