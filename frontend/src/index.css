@@ -78,6 +78,15 @@ html[data-theme="light"] {
   --shimmer-b: rgba(14, 124, 120, 0.18);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-ink);

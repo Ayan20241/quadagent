@@ -215,6 +215,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (hash === "how" || hash === "why") {
+      const t = setTimeout(
+        () => document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        120,
+      );
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  useEffect(() => {
     persistenceEnabled().then(setCanShare);
     const sharedMatch = window.location.pathname.match(/^\/r\/(.+)$/);
     if (sharedMatch) {
@@ -356,6 +367,27 @@ export default function App() {
   })();
   const landing = phase === "ask" && !result;
 
+  // Header nav: the #how/#why sections only exist on the landing view, so
+  // from a report/running view first return to landing, then scroll.
+  function goToSection(id: string) {
+    return (e: React.MouseEvent<HTMLAnchorElement>) => {
+      e.preventDefault();
+      const scroll = () =>
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.history.replaceState(null, "", `#${id}`);
+      if (landing) {
+        scroll();
+      } else {
+        setResult(null);
+        setPhase("ask");
+        setLog([]);
+        setChatOpen(false);
+        setReplayIdx(null);
+        requestAnimationFrame(() => requestAnimationFrame(scroll));
+      }
+    };
+  }
+
   return (
     <div
       className="backdrop relative min-h-screen"
@@ -411,6 +443,7 @@ export default function App() {
                 )}
                 <a
                   href={href}
+                  onClick={href.startsWith("#") ? goToSection(href.slice(1)) : undefined}
                   className="mono-label flex items-center rounded-full px-4 py-2 text-[0.62rem] tracking-[0.16em] whitespace-nowrap text-muted transition hover:bg-accent/18 hover:text-accent focus-visible:bg-accent/18 focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:bg-accent/28 active:text-accent"
                 >
                   {label}
@@ -1145,7 +1178,7 @@ export default function App() {
               </div>
             </section>
 
-            <section id="how" className="mt-24 scroll-mt-10">
+            <section id="how" className="mt-24 scroll-mt-28">
               <p className="mono-label text-center text-accent">— How it works —</p>
               <h2 className="font-display mx-auto mt-3 max-w-2xl text-center text-4xl font-semibold leading-tight">
                 A newsroom, not a chatbot.
@@ -1175,7 +1208,7 @@ export default function App() {
               </div>
             </section>
 
-            <section id="why" className="mt-24 scroll-mt-10">
+            <section id="why" className="mt-24 scroll-mt-28">
               <div className="grid items-center gap-10 lg:grid-cols-2">
                 <div>
                   <p className="mono-label text-accent">— Why verification matters —</p>
