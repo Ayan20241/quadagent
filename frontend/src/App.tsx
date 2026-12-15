@@ -934,6 +934,22 @@ export default function App() {
                     {dlBusy === "pdf" ? "Preparing PDF…" : "Download PDF"}
                   </button>
                   <button
+                    disabled={dlBusy === "docx"}
+                    onClick={async () => {
+                      setDlBusy("docx"); setDlMsg("");
+                      try {
+                        const { downloadDocx } = await import("./download");
+                        await downloadDocx(result);
+                      } catch {
+                        setDlMsg("Word download failed — try again, or use PDF / Markdown.");
+                      }
+                      setDlBusy("");
+                    }}
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent disabled:opacity-60"
+                  >
+                    {dlBusy === "docx" ? "Preparing Word…" : "Download Word"}
+                  </button>
+                  <button
                     onClick={() => window.print()}
                     className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
                   >

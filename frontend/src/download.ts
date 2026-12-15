@@ -343,3 +343,260 @@ export async function downloadPdf(result: ResearchResult) {
     `quadagent-report-${reportSlug(result)}.pdf`,
   );
 }
+
+export async function generateDocx(result: ResearchResult): Promise<Blob> {
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    ExternalHyperlink,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import("docx");
+
+  const teal = "0E7C78";
+  const ink = "10141C";
+  const muted = "465266";
+  const red = "BE2828";
+  const v = result.verification;
+  const sourceById = new Map(result.sources.map((s) => [s.id, s]));
+  const date = new Date().toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const run = (
+    text: string,
+    opts: { bold?: boolean; italic?: boolean; color?: string; size?: number; font?: string } = {},
+  ) =>
+    new TextRun({
+      text,
+      bold: opts.bold,
+      italics: opts.italic,
+      color: opts.color ?? ink,
+      size: opts.size ?? 22,
+      font: opts.font ?? "Calibri",
+    });
+  const para = (
+    children: InstanceType<typeof TextRun>[],
+    opts: { spaceAfter?: number; spaceBefore?: number; indent?: number; borderLeft?: boolean } = {},
+  ) =>
+    new Paragraph({
+      children,
+      spacing: { after: opts.spaceAfter ?? 120, before: opts.spaceBefore ?? 0 },
+      indent: opts.indent ? { left: opts.indent } : undefined,
+      border: opts.borderLeft
+        ? { left: { style: BorderStyle.SINGLE, size: 18, color: teal, space: 12 } }
+        : undefined,
+    });
+  const heading = (text: string) =>
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      spacing: { before: 360, after: 160 },
+      children: [run(text.toUpperCase(), { bold: true, color: teal, size: 22 })],
+    });
+
+  const statCell = (num: string, label: string) =>
+    new TableCell({
+      shading: { type: ShadingType.CLEAR, fill: "F4F8F7" },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 20 },
+          children: [run(num, { bold: true, size: 32, font: "Georgia" })],
+        }),
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { after: 60 },
+          children: [run(label.toUpperCase(), { color: muted, size: 15 })],
+        }),
+      ],
+    });
+
+  const children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = [
+    para(
+      [run("Quad", { bold: true, size: 44, font: "Georgia" }),
+       run("Agent", { bold: true, size: 44, font: "Georgia", color: teal })],
+      { spaceAfter: 20 },
+    ),
+    para([run("SELF-VERIFYING RESEARCH  ·  ASK · VERIFY · TRUST", { color: muted, size: 17 })], {
+      spaceAfter: 300,
+    }),
+    para([run("VERIFIED REPORT", { bold: true, color: teal, size: 19 })], { spaceAfter: 60 }),
+    new Paragraph({
+      heading: HeadingLevel.TITLE,
+      spacing: { after: 120 },
+      children: [run(result.question, { bold: true, size: 38, font: "Georgia" })],
+    }),
+    para(
+      [run(`${date}  ·  ${result.mode} mode  ·  quadagent.vercel.app`, { color: muted, size: 19 })],
+      { spaceAfter: 240 },
+    ),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            statCell(String(trustScoreOf(result)), "trust score / 100"),
+            statCell(String(v.claims_checked), "checked"),
+            statCell(String(v.supported), "supported"),
+            statCell(String(v.unsupported), "unsupported"),
+            statCell(String(v.contradicted), "contradicted"),
+            statCell(String(v.dropped), "dropped"),
+            statCell(String(v.revision_rounds), v.revision_rounds === 1 ? "revision" : "revisions"),
+          ],
+        }),
+      ],
+    }),
+  ];
+
+  if (result.summary) {
+    children.push(heading("Summary"));
+    children.push(
+      para([run(result.summary, { italic: true, size: 23, font: "Georgia" })], {
+        borderLeft: true,
+        indent: 200,
+      }),
+    );
+  }
+
+  children.push(heading(`Verified claims (${result.claims.length})`));
+  if (!result.claims.length) {
+    children.push(para([run("No claims survived verification.", { color: muted })]));
+  }
+  result.claims.forEach((c, i) => {
+    children.push(
+      para(
+        [run(
+          `${i + 1}. ${c.text} [${c.source_id}]` +
+            (c.confidence ? `  —  ${c.confidence}% confidence` : ""),
+          { bold: true, size: 23 },
+        )],
+        { spaceBefore: 200, spaceAfter: 80 },
+      ),
+    );
+    children.push(
+      para([run(`“${c.quote}”`, { italic: true, color: muted, font: "Georgia" })], {
+        borderLeft: true,
+        indent: 360,
+        spaceAfter: 60,
+      }),
+    );
+    const src = sourceById.get(c.source_id);
+    if (src) {
+      children.push(
+        para([run(`Source [${src.id}]: ${src.title}`, { color: muted, size: 19 })], {
+          indent: 360,
+          spaceAfter: 40,
+        }),
+      );
+    }
+    if (c.verdict_reason) {
+      children.push(
+        para([run(`Critic: ${c.verdict_reason}`, { color: muted, size: 19 })], {
+          indent: 360,
+          spaceAfter: 40,
+        }),
+      );
+    }
+    if (c.panel_votes?.length) {
+      children.push(
+        para(
+          [run(
+            `Panel: ${c.panel_votes.map((p) => `${p.model} — ${p.verdict}`).join("; ")}`,
+            { color: muted, size: 19 },
+          )],
+          { indent: 360, spaceAfter: 40 },
+        ),
+      );
+    }
+  });
+
+  if (result.dropped_claims.length) {
+    children.push(heading(`Dismissed claims (${result.dropped_claims.length}) — disclosed`));
+    result.dropped_claims.forEach((c) => {
+      children.push(
+        para([run(`✗  ${c.text}`, { color: red, size: 22 })], { spaceBefore: 120, spaceAfter: 40 }),
+      );
+      if (c.drop_reason || c.verdict_reason) {
+        children.push(
+          para([run(c.drop_reason || c.verdict_reason, { color: muted, size: 19 })], {
+            indent: 360,
+            spaceAfter: 40,
+          }),
+        );
+      }
+    });
+  }
+
+  children.push(heading(`Sources (${result.sources.length})`));
+  result.sources.forEach((s) => {
+    children.push(
+      para(
+        [run(
+          `[${s.id}] ${s.title}` +
+            (s.quality_score != null
+              ? `  —  quality ${s.quality_score}/100${s.quality_label ? ` (${s.quality_label})` : ""}`
+              : ""),
+          { bold: true, size: 20 },
+        )],
+        { spaceBefore: 120, spaceAfter: 30 },
+      ),
+    );
+    if (s.url) {
+      children.push(
+        new Paragraph({
+          indent: { left: 360 },
+          spacing: { after: 60 },
+          children: [
+            new ExternalHyperlink({
+              link: s.url,
+              children: [run(s.url, { color: teal, size: 18 })],
+            }),
+          ],
+        }),
+      );
+    }
+  });
+
+  if (result.stats) {
+    children.push(heading("Run stats"));
+    children.push(
+      para([
+        run(
+          `${result.stats.seconds}s  ·  ${result.stats.llm_calls} LLM calls  ·  ` +
+            `${result.stats.searches} searches  ·  models: ${result.stats.models_used.join(", ")}`,
+          { color: muted, size: 19 },
+        ),
+      ]),
+    );
+  }
+
+  children.push(
+    para([run("Generated by QuadAgent — no claim ships unverified.", { italic: true, color: muted, size: 19 })], {
+      spaceBefore: 480,
+    }),
+  );
+
+  const doc = new Document({
+    creator: "QuadAgent",
+    title: `QuadAgent Verified Report — ${result.question}`,
+    sections: [{ children }],
+  });
+  return Packer.toBlob(doc);
+}
+
+export async function downloadDocx(result: ResearchResult) {
+  saveBlob(
+    await generateDocx(result),
+    `quadagent-report-${reportSlug(result)}.docx`,
+  );
+}
