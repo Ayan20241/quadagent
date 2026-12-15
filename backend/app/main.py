@@ -381,3 +381,41 @@ def watch_check(topic_id: str, demo: bool = False) -> dict:
         "removed": sorted(old_claims - new_claims),
         "result": result.model_dump(),
     }
+
+
+@app.post("/jobs")
+def create_job(req: ResearchRequest, request: Request) -> dict:
+    """Queue a research run; poll GET /jobs/{id}. SSE path unchanged."""
+    from app import jobs
+    enforce_rate_limit(request, req.demo)
+    llm, search, mode, fast, panel = _providers(req.demo)
+    document = _document(req)
+    def run(progress, cancelled):
+        result = None
+        for event in stream_research(req.question, llm, search, mode=mode,
+                                     fast_llm=fast, panel_llms=panel,
+                                     document=document, web_search=req.web_search):
+            if cancelled():
+                raise RuntimeError("cancelled by user")
+            if event["type"] == "log":
+                for line in event["lines"]: progress(line)
+            elif event["type"] == "result":
+                result = event["result"]
+        metrics.record_run(result.mode, result.stats.seconds, result.verification)
+        return result.model_dump()
+    return {"job_id": jobs.submit(run, req.question), "status": "queued"}
+
+
+@app.get("/jobs/{job_id}")
+def job_status(job_id: str) -> dict:
+    from app import jobs
+    job = jobs.status(job_id)
+    if not job:
+        raise HTTPException(404, "Job not found (jobs are process-local).")
+    return job
+
+
+@app.delete("/jobs/{job_id}")
+def job_cancel(job_id: str) -> dict:
+    from app import jobs
+    return {"cancelled": jobs.cancel(job_id)}
