@@ -4,6 +4,13 @@ A multi-agent research system where **every factual claim must cite a retrieved 
 
 > AI chatbots answer fluently but hallucinate facts and invent citations. Citation is not verification: a model can cite a real source for a claim the source never made. QuadAgent closes that gap with adversarial verification built into the pipeline.
 
+## Live demo
+
+- **App:** https://quadagent.vercel.app
+- **API:** https://quadagent-api.onrender.com/health
+- Free-tier note: the API sleeps after inactivity (first request can take
+  ~50s) and daily LLM/search quotas cap live runs; demo mode always works.
+
 ## How it works
 
 ```
