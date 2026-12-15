@@ -91,6 +91,22 @@ quotas — partial numbers are labelled partial, never dressed up).
   20 req/hour/key; disabled until configured)
 - **Shareable report links + watch topics** — code-complete, activates
   with Supabase env vars ([setup guide](docs/SUPABASE_SETUP.md))
+- **Semantic retrieval** — TF-IDF cosine ranking of web + document sources
+  against sub-questions, relevance score per source (pure Python, zero
+  cost; [why not neural embeddings yet](docs/ARCHITECTURE.md#retrieval-rag-design))
+- **Caching** — LRU+TTL research cache (repeat questions served in ~4 ms,
+  zero quota) + per-sub-question search cache
+- **Rate limiting** — per-IP sliding window protecting shared free-tier quota
+- **Observability** — public [`/metrics`](https://quadagent-api.onrender.com/metrics)
+  (runs, latency p50/p95, verdict mix, cache hit rate, quota errors) +
+  structured request logging; live panel on the benchmark page
+- **Dark/light themes, Claim Courtroom UI, Trust Score, verification
+  replay, PDF/Word/Markdown export, follow-up window**
+- **Load-tested** — 73.7 req/s demo pipeline, 0 errors
+  ([measured numbers](docs/LOAD_TEST.md))
+
+Architecture, scaling tradeoffs and benchmark methodology:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Roadmap
 
@@ -101,7 +117,9 @@ quotas — partial numbers are labelled partial, never dressed up).
   progress, resumable across free-tier quota days)
 - [x] **Phase 5** — Critic panel, confidence, source scoring, follow-ups,
   documents, export, Hindi, public API, browser extension, frontend redesign
-- [ ] **Phase 6** — Supabase activation (shareable links, watch topics):
+- [x] **Phase 6** — Elevation: semantic retrieval, caching, rate limiting,
+  observability, benchmark ablations, load test, architecture docs
+- [ ] **Phase 7** — Supabase activation (shareable links, watch topics):
   code done, awaiting dashboard setup
 
 Full spec: [docs/SPEC.md](docs/SPEC.md)
