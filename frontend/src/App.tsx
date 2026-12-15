@@ -342,10 +342,10 @@ export default function App() {
           <div className="no-print mx-auto mt-4 max-w-2xl text-center">
             <button
               onClick={() => setDocOpen(!docOpen)}
-              className="text-xs font-semibold text-muted transition hover:text-accent"
+              className="rounded-full border border-line bg-card/60 px-5 py-2.5 text-xs font-semibold text-ink transition hover:border-accent hover:text-accent"
               aria-expanded={docOpen}
             >
-              {docOpen ? "▾" : "▸"} Research your own document (PDF, URL, or pasted text)
+              {docOpen ? "▾" : "▸"} Research your own document — drag &amp; drop, browse, URL, or paste
               {(docText || docUrl) && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-accent">attached</span>}
             </button>
             {docOpen && (
