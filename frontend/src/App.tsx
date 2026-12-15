@@ -124,6 +124,7 @@ export default function App() {
   const [docMsg, setDocMsg] = useState("");
   const [dragging, setDragging] = useState(false);
   const [replayIdx, setReplayIdx] = useState<number | null>(null);
+  const [navActive, setNavActive] = useState<string>("");
 
   async function attachFile(f: File) {
     if (!/\.(pdf|txt|md)$/i.test(f.name)) {
@@ -388,6 +389,28 @@ export default function App() {
     };
   }
 
+  // Scrollspy: highlight the nav word for the section currently in view.
+  useEffect(() => {
+    if (!landing) {
+      setNavActive("");
+      return;
+    }
+    const sections = ["how", "why"]
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => !!el);
+    if (!sections.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setNavActive(entry.target.id);
+        }
+      },
+      { rootMargin: "-30% 0px -55% 0px" },
+    );
+    sections.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [landing]);
+
   return (
     <div
       className="backdrop relative min-h-screen"
@@ -444,7 +467,10 @@ export default function App() {
                 <a
                   href={href}
                   onClick={href.startsWith("#") ? goToSection(href.slice(1)) : undefined}
-                  className="mono-label flex items-center rounded-full px-4 py-2 text-[0.62rem] tracking-[0.16em] whitespace-nowrap text-muted transition hover:bg-accent/18 hover:text-accent focus-visible:bg-accent/18 focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:bg-accent/28 active:text-accent"
+                  aria-current={href === `#${navActive}` ? "true" : undefined}
+                  className={`mono-label flex items-center rounded-full px-4 py-2 text-[0.62rem] tracking-[0.16em] whitespace-nowrap transition hover:bg-accent/18 hover:text-accent focus-visible:bg-accent/18 focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:bg-accent/28 active:text-accent ${
+                    href === `#${navActive}` ? "bg-accent/18 font-bold text-accent" : "text-muted"
+                  }`}
                 >
                   {label}
                 </a>
