@@ -337,6 +337,14 @@ export default function App() {
                   <span className="text-bad"><strong>{v.contradicted}</strong> contradicted</span>
                   <span className="text-muted"><strong className="text-ink">{v.dropped}</strong> dropped</span>
                   <span className="text-muted">{v.revision_rounds} revision round{v.revision_rounds === 1 ? "" : "s"}</span>
+                  {result.sources.some((s) => s.quality_score) && (
+                    <span className="text-muted">
+                      avg source quality{" "}
+                      <strong className="text-ink">
+                        {Math.round(result.sources.reduce((a, s) => a + (s.quality_score ?? 0), 0) / result.sources.length)}
+                      </strong>
+                    </span>
+                  )}
                 </div>
                 <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-line/40" role="img"
                   aria-label={`${v.supported} of ${v.claims_checked} claims supported`}>
@@ -471,6 +479,16 @@ export default function App() {
                         className="underline-offset-2 transition hover:text-ink hover:underline">
                         {s.title}
                       </a>
+                      {s.quality_score ? (
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 font-semibold ${
+                          s.quality_score >= 80 ? "border-good/40 text-good" :
+                          s.quality_score >= 65 ? "border-accent/40 text-accent" :
+                          s.quality_score >= 50 ? "border-warn/40 text-warn" :
+                          "border-bad/40 text-bad"
+                        }`} title={`${s.quality_kind} source`}>
+                          {s.quality_label} · {s.quality_score}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ol>

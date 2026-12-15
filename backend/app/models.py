@@ -14,6 +14,9 @@ class Source(BaseModel):
     url: str
     content: str
     sub_question: str = ""
+    quality_score: int = 0
+    quality_label: str = ""
+    quality_kind: str = ""
 
 
 class Claim(BaseModel):

@@ -4,6 +4,9 @@ export interface Source {
   url: string;
   content: string;
   sub_question: string;
+  quality_score?: number;
+  quality_label?: string;
+  quality_kind?: string;
 }
 
 export interface Claim {

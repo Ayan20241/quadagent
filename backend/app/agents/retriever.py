@@ -3,6 +3,7 @@
 The writer may only cite IDs that exist in this store. No ID, no claim."""
 from app.config import settings
 from app.models import Source
+from app.scoring import score_source
 from app.search import SearchProvider
 
 
@@ -15,13 +16,18 @@ def retrieve(search: SearchProvider, sub_questions: list[str]) -> list[Source]:
             if not url or url in seen_urls or not hit.get("content"):
                 continue
             seen_urls.add(url)
+            title = hit.get("title", url)
+            score, label, kind = score_source(url, title)
             sources.append(
                 Source(
                     id=f"S{len(sources) + 1}",
-                    title=hit.get("title", url),
+                    title=title,
                     url=url,
                     content=hit["content"],
                     sub_question=sub,
+                    quality_score=score,
+                    quality_label=label,
+                    quality_kind=kind,
                 )
             )
     return sources
