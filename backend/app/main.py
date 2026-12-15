@@ -9,9 +9,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import settings
+from app.followup import answer_followup
 from app.graph import run_research, stream_research
 from app.llm import FakeLLM, GroqLLM
-from app.models import ResearchResult
+from app.models import Claim, ResearchResult, Source
 from app.search import FakeSearch, TavilySearch
 
 app = FastAPI(title="QuadAgent", version="0.3.0")
@@ -80,3 +81,16 @@ def research_stream(req: ResearchRequest) -> StreamingResponse:
             yield f"data: {json.dumps({'type': 'error', 'message': msg})}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+class FollowupRequest(BaseModel):
+    question: str
+    claims: list[Claim]
+    sources: list[Source]
+    demo: bool = False
+
+
+@app.post("/followup")
+def followup(req: FollowupRequest) -> dict:
+    llm, _search, _mode, fast = _providers(req.demo)
+    return answer_followup(fast or llm, req.question, req.claims, req.sources)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  followUp,
   streamResearch,
   type Claim,
   type ResearchResult,
@@ -46,6 +47,9 @@ export default function App() {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Claim | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
+  const [chat, setChat] = useState<{ q: string; a: string; covered: boolean }[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,6 +61,7 @@ export default function App() {
     if (!trimmed || phase === "running") return;
     setPhase("running");
     setResult(null);
+    setChat([]);
     setSelected(null);
     setError("");
     setLog([]);
@@ -96,6 +101,24 @@ export default function App() {
           : "Something went wrong.",
       );
       setPhase("ask");
+    }
+  }
+
+  async function askFollowup() {
+    const q = chatInput.trim();
+    if (!q || !result || chatBusy) return;
+    setChatBusy(true);
+    setChatInput("");
+    try {
+      const ans = await followUp(q, result, demo);
+      setChat((prev) => [...prev, { q, a: ans.answer, covered: ans.covered }]);
+    } catch {
+      setChat((prev) => [
+        ...prev,
+        { q, a: "Could not reach the backend for that follow-up.", covered: true },
+      ]);
+    } finally {
+      setChatBusy(false);
     }
   }
 
@@ -280,6 +303,48 @@ export default function App() {
                 </li>
               )}
             </ul>
+
+            <div className="mt-6 border-t border-line pt-4">
+              <h3 className="text-sm font-semibold text-muted">
+                Ask a follow-up
+              </h3>
+              <p className="mt-1 text-xs text-muted">
+                Answers come only from the verified claims above — no new
+                unverified facts.
+              </p>
+              {chat.map((turn, i) => (
+                <div key={i} className="mt-3 space-y-1.5 text-sm leading-6">
+                  <p className="text-muted">You: {turn.q}</p>
+                  <p>
+                    {turn.answer}
+                    {!turn.covered && (
+                      <button
+                        onClick={() => { setQuestion(turn.q); run(turn.q); }}
+                        className="ml-2 rounded-full border border-accent px-3 py-0.5 text-xs font-semibold text-accent transition hover:bg-accent/15"
+                      >
+                        Research this fresh
+                      </button>
+                    )}
+                  </p>
+                </div>
+              ))}
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && askFollowup()}
+                  placeholder="e.g. What does claim 1 mean?"
+                  className="min-w-0 flex-1 rounded-full border border-line bg-bg px-4 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                />
+                <button
+                  onClick={askFollowup}
+                  disabled={chatBusy}
+                  className="shrink-0 rounded-full border border-accent px-4 py-2 text-sm font-semibold text-accent transition hover:bg-accent/15 disabled:opacity-50"
+                >
+                  {chatBusy ? "Thinking…" : "Ask"}
+                </button>
+              </div>
+            </div>
 
             {result.dropped_claims.length > 0 && (
               <div className="mt-6 border-t border-line pt-4">

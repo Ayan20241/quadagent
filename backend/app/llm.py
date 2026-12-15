@@ -105,6 +105,26 @@ class FakeLLM:
                     },
                 ]
             )
+        if "FOLLOW-UP" in system:
+            # Demo follow-up: answer from claim 1 if the question mentions
+            # transactions/UPI volume, else honestly not covered.
+            q = user.rsplit("Follow-up question:", 1)[-1].lower()
+            if any(w in q for w in ("transaction", "volume", "how many", "share", "majority")):
+                return json.dumps({
+                    "covered": True,
+                    "answer": "From the verified report: UPI processed 16.7 "
+                    "billion transactions in October 2026 [C1], and it "
+                    "accounts for the majority of digital payment volume "
+                    "in India [C3].",
+                    "cited_claims": [1, 3],
+                })
+            return json.dumps({
+                "covered": False,
+                "answer": "The verified report doesn't cover that — it only "
+                "establishes transaction volume, country acceptance, and "
+                "payment share. Run a fresh research question for this.",
+                "cited_claims": [],
+            })
         if "counter-evidence" in system:
             return json.dumps(
                 {"contradicted": False, "reason": "No contradicting source found"}

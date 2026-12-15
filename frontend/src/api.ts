@@ -77,3 +77,28 @@ export async function streamResearch(
     }
   }
 }
+
+export interface FollowupAnswer {
+  covered: boolean;
+  answer: string;
+  cited_claims: number[];
+}
+
+export async function followUp(
+  question: string,
+  result: ResearchResult,
+  demo: boolean,
+): Promise<FollowupAnswer> {
+  const resp = await fetch(`${API_BASE}/followup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question,
+      claims: result.claims,
+      sources: result.sources,
+      demo,
+    }),
+  });
+  if (!resp.ok) throw new Error(`Backend returned ${resp.status}`);
+  return (await resp.json()) as FollowupAnswer;
+}
