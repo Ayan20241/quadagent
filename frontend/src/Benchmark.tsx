@@ -17,8 +17,8 @@ interface BenchData {
   quadagent: Agg;
   rows: {
     question: string;
-    baseline: { claims: number; unsupported: number };
-    quadagent: { claims: number; unsupported: number };
+    baseline: { claims: number; unsupported: number; citation_failures?: number };
+    quadagent: { claims: number; unsupported: number; citation_failures?: number; caught_by_critic?: number; dropped?: number; drafted?: number };
   }[];
 }
 
@@ -162,6 +162,63 @@ export default function Benchmark() {
                 </table>
               </div>
             )}
+
+            <section className="console-panel mt-8 rounded-3xl p-6">
+              <h2 className="mono-label text-[0.65rem] text-accent">Per-question unsupported rate</h2>
+              <div className="mt-4 space-y-4">
+                {data.rows.map((row, i) => (
+                  <div key={i}>
+                    <p className="truncate text-xs text-muted">{row.question}</p>
+                    {[["Baseline", row.baseline, "bg-warn"], ["QuadAgent", row.quadagent, "bg-accent"]].map(([name, agg, cls]) => {
+                      const a = agg as { claims: number; unsupported: number };
+                      const rate = a.claims ? a.unsupported / a.claims * 100 : 0;
+                      return (<div key={String(name)} className="mt-1 flex items-center gap-2 text-xs">
+                        <span className="w-20 shrink-0 font-semibold">{String(name)}</span>
+                        <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-line/40">
+                          <span className={`block h-full rounded-full ${cls}`} style={{ width: `${rate}%` }} /></span>
+                        <span className="w-14 shrink-0 font-mono text-muted">{Math.round(rate)}% ({a.unsupported}/{a.claims})</span>
+                      </div>); })}
+                  </div>))}
+              </div>
+            </section>
+
+            <section className="console-panel mt-6 rounded-3xl p-6">
+              <h2 className="mono-label text-[0.65rem] text-accent">Error taxonomy · completed questions</h2>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {[
+                  ["Baseline citation failures", data.rows.reduce((a, r) => a + (r.baseline.citation_failures ?? 0), 0)],
+                  ["QuadAgent citation failures", data.rows.reduce((a, r) => a + (r.quadagent.citation_failures ?? 0), 0)],
+                  ["Caught by critic", data.rows.reduce((a, r) => a + (r.quadagent.caught_by_critic ?? 0), 0)],
+                  ["Dropped + disclosed", data.rows.reduce((a, r) => a + (r.quadagent.dropped ?? 0), 0)],
+                ].map(([label, value]) => (
+                  <div key={String(label)}><div className="font-display text-3xl font-bold">{value}</div>
+                    <div className="mt-1 text-xs text-muted">{label}</div></div>))}
+              </div>
+              <p className="mt-4 text-xs leading-5 text-muted">
+                Failure modes observed so far: fabricated/mismatched quotes (citation check),
+                attribution overreach — claim adds a source or scope the quote never states
+                (critic UNSUPPORTED), and claims that survive revision rounds unresolved
+                (dropped + disclosed, never published).
+              </p>
+            </section>
+
+            <section className="console-panel mt-6 rounded-3xl p-6">
+              <h2 className="mono-label text-[0.65rem] text-accent">Ablations · demo-verified, live arms quota-paced</h2>
+              <div className="mt-4 overflow-hidden rounded-2xl border border-line/60">
+                <table className="w-full text-left text-sm">
+                  <thead><tr className="border-b border-line/60 text-xs text-muted">
+                    <th className="px-4 py-2.5">Configuration</th><th className="px-4 py-2.5">Unsupported (demo, 1 question)</th><th className="px-4 py-2.5">Live status</th></tr></thead>
+                  <tbody>
+                    {[["No critic (citation check only)", "33% (1/3)", "harness ready"],
+                      ["Single-judge critic", "0% (0/3)", "main benchmark arm"],
+                      ["3-model critic panel", "0% (0/3)", "production; live arm pending quota"]].map(([a, b, c]) => (
+                      <tr key={a} className="border-b border-line/40 last:border-0">
+                        <td className="px-4 py-2.5 font-semibold">{a}</td><td className="px-4 py-2.5">{b}</td>
+                        <td className="px-4 py-2.5 text-muted">{c}</td></tr>))}
+                  </tbody></table>
+              </div>
+              <p className="mt-3 text-xs text-muted">Demo numbers use the built-in sample pipeline with a planted overstatement — they verify the harness, not real-world quality. Live ablation arms run as Groq quota allows.</p>
+            </section>
 
             {metrics && (
               <section className="console-panel mt-10 rounded-3xl p-6">
