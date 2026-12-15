@@ -51,6 +51,7 @@ export interface ResearchResult {
 
 export type StreamEvent =
   | { type: "log"; node: string; lines: string[] }
+  | { type: "claims"; node: string; claims: Claim[] }
   | { type: "result"; result: ResearchResult }
   | { type: "error"; message: string };
 

@@ -284,6 +284,11 @@ def stream_research(
             lines = state.get("log", [])[sent:]
             sent = len(state.get("log", []))
             yield {"type": "log", "node": node, "lines": lines}
+            # Streaming claims: draft claims surface the moment the writer
+            # (or a revision) produces them, before the critic rules.
+            if node in ("writer", "revise") and partial and partial.get("pending"):
+                yield {"type": "claims", "node": node,
+                       "claims": [c.model_dump() for c in partial["pending"]]}
     yield {
         "type": "result",
         "result": ResearchResult(

@@ -106,6 +106,7 @@ export default function App() {
   const [activeNode, setActiveNode] = useState<string>("");
   const [doneNodes, setDoneNodes] = useState<Set<string>>(new Set());
   const [log, setLog] = useState<string[]>([]);
+  const [draftClaims, setDraftClaims] = useState<Claim[]>([]);
   const [result, setResult] = useState<ResearchResult | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Claim | null>(null);
@@ -289,6 +290,7 @@ export default function App() {
     setSelected(null);
     setError("");
     setLog([]);
+    setDraftClaims([]);
     setReplayIdx(null);
     setDoneNodes(new Set());
     setActiveNode("planner");
@@ -297,7 +299,9 @@ export default function App() {
         ? { text: docText, title: docTitle || "Document", url: docUrl, webSearch: docWeb }
         : undefined;
       await streamResearch(trimmed, demo, (event) => {
-        if (event.type === "log") {
+        if (event.type === "claims") {
+          setDraftClaims(event.claims);
+        } else if (event.type === "log") {
           setLog((prev) => [...prev, ...event.lines]);
           setDoneNodes((prev) => new Set(prev).add(event.node));
           const order = ["planner", "retriever", "writer", "critic", "revise", "critic", "finalize"];
@@ -878,6 +882,18 @@ export default function App() {
                 })}
               </div>
             </div>
+
+            {phase === "running" && draftClaims.length > 0 && (
+              <div className="mt-4 space-y-2" aria-label="Draft claims streaming in">
+                <p className="mono-label text-accent">Draft claims — awaiting critic verdict</p>
+                {draftClaims.map((c, i) => (
+                  <div key={i} className="console-panel rise rounded-2xl border-dashed px-4 py-3">
+                    <p className="font-display text-[1.02rem] leading-6">{c.text} <span className="font-mono text-xs text-accent">[{c.source_id}]</span></p>
+                    <p className="mt-1 truncate text-xs text-muted">“{c.quote}”</p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="console-panel mt-4 overflow-hidden rounded-2xl">
               <div className="flex items-center gap-2 border-b border-line/70 bg-black/30 px-4 py-2.5">
