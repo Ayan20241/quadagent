@@ -37,9 +37,10 @@ class RunState(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(llm: LLM, search: SearchProvider):
+def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None):
+    fast = fast_llm or llm
     def planner_node(state: RunState) -> RunState:
-        subs = planner.plan(llm, state["question"])
+        subs = planner.plan(fast, state["question"])
         return {
             "sub_questions": subs,
             "round": 0,
@@ -74,7 +75,7 @@ def build_graph(llm: LLM, search: SearchProvider):
 
     def critic_node(state: RunState) -> RunState:
         stats = state["stats"]
-        reviewed = critic.review(llm, search, state["pending"], state["sources"])
+        reviewed = critic.review(fast, search, state["pending"], state["sources"])
         stats.claims_checked += len(reviewed)
         supported = [c for c in reviewed if c.verdict == SUPPORTED]
         rejected = [c for c in reviewed if c.verdict != SUPPORTED]
@@ -177,9 +178,15 @@ def build_graph(llm: LLM, search: SearchProvider):
 
 
 def run_research(
-    question: str, llm: LLM, search: SearchProvider, mode: str = "live"
+    question: str,
+    llm: LLM,
+    search: SearchProvider,
+    mode: str = "live",
+    fast_llm: LLM | None = None,
 ) -> ResearchResult:
-    final = build_graph(llm, search).invoke({"question": question, "log": []})
+    final = build_graph(llm, search, fast_llm).invoke(
+        {"question": question, "log": []}
+    )
     return ResearchResult(
         question=question,
         sub_questions=final.get("sub_questions", []),

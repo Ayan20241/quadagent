@@ -16,15 +16,27 @@ class GroqLLM:
         self._model = model
 
     def complete(self, system: str, user: str) -> str:
-        resp = self._client.chat.completions.create(
-            model=self._model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            temperature=0.2,
-        )
-        return resp.choices[0].message.content or ""
+        import time
+
+        from groq import RateLimitError
+
+        for attempt, delay in enumerate([0, 3, 8, 20]):
+            if delay:
+                time.sleep(delay)
+            try:
+                resp = self._client.chat.completions.create(
+                    model=self._model,
+                    messages=[
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                    temperature=0.2,
+                )
+                return resp.choices[0].message.content or ""
+            except RateLimitError:
+                if attempt == 3:
+                    raise
+        return ""
 
 
 class FakeLLM:

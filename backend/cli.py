@@ -26,6 +26,7 @@ def main() -> int:
             GroqLLM(settings.groq_api_key, settings.model),
             TavilySearch(settings.tavily_api_key),
             mode="live",
+            fast_llm=GroqLLM(settings.groq_api_key, settings.fast_model),
         )
 
     for line in result.log:

@@ -9,7 +9,10 @@ load_dotenv()
 class Settings:
     groq_api_key: str = os.getenv("GROQ_API_KEY", "")
     tavily_api_key: str = os.getenv("TAVILY_API_KEY", "")
-    model: str = os.getenv("QUADAGENT_MODEL", "llama-3.3-70b-versatile")
+    model: str = os.getenv("QUADAGENT_MODEL", "openai/gpt-oss-120b")
+    # Planner/critic run on the smaller model: cheaper, faster, and a
+    # different model than the writer reduces shared blind spots.
+    fast_model: str = os.getenv("QUADAGENT_FAST_MODEL", "openai/gpt-oss-20b")
 
     # Hard budgets per run — enforced in code, not prompts.
     max_sub_questions: int = int(os.getenv("QUADAGENT_MAX_SUB_QUESTIONS", "5"))

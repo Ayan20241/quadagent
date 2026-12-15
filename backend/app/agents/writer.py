@@ -8,23 +8,32 @@ from app.llm import LLM, parse_json_list
 from app.models import Claim, Source
 
 SYSTEM = """You are the WRITER agent in a research system.
-You are given numbered sources. Write factual claims that answer the question.
+You are given numbered sources. Write 5-10 factual claims that together answer the question and its sub-questions.
 Rules:
 - Every claim must cite exactly one source_id from the list.
-- Every claim must include a "quote": the exact supporting passage copied
-  word-for-word from that source.
+- Every claim must include a "quote": a short passage (max 25 words) copied
+  word-for-word from that source. Copy it exactly; do not paraphrase the quote.
 - Never invent facts or quotes. If the sources don't cover something, omit it.
 Reply with ONLY a JSON array of objects:
 [{"text": "...", "source_id": "S1", "quote": "..."}]"""
 
 
 def _normalize(text: str) -> str:
+    """Forgiving comparison: unicode-fold, unify quotes/dashes/percent
+    spacing so a faithful quote is not rejected over typography."""
+    import unicodedata
+
+    text = unicodedata.normalize("NFKC", text)
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
+    text = text.replace("\u201c", '"').replace("\u201d", '"')
+    text = text.replace("\u2013", "-").replace("\u2014", "-")
+    text = re.sub(r"\s+%", "%", text)
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
 def write(llm: LLM, question: str, sources: list[Source]) -> list[Claim]:
     catalogue = "\n\n".join(
-        f"[{s.id}] {s.title}\n{s.content}" for s in sources
+        f"[{s.id}] {s.title}\n{s.content[:700]}" for s in sources[:10]
     )
     raw = llm.complete(SYSTEM, f"Question: {question}\n\nSources:\n{catalogue}")
     claims: list[Claim] = []
@@ -82,7 +91,9 @@ def revise(
         f"Critic verdict: {c.verdict} — {c.verdict_reason}"
         for c in rejected
     )
-    catalogue = "\n\n".join(f"[{s.id}] {s.title}\n{s.content}" for s in sources)
+    catalogue = "\n\n".join(
+        f"[{s.id}] {s.title}\n{s.content[:700]}" for s in sources[:10]
+    )
     raw = llm.complete(
         REVISE_SYSTEM,
         f"Question: {question}\n\nSources:\n{catalogue}\n\n{feedback}",
