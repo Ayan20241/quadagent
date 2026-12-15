@@ -37,7 +37,7 @@ export function useTheme() {
   return { theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) };
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggle } = useTheme();
   const next = theme === "dark" ? "light" : "dark";
   return (
@@ -47,7 +47,7 @@ export function ThemeToggle() {
       aria-label={`Switch to ${next} theme`}
       aria-pressed={theme === "light"}
       title={`Switch to ${next} theme`}
-      className="flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+      className={className ?? "flex h-9 items-center gap-2 rounded-full border border-line px-3.5 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"}
     >
       {theme === "dark" ? (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4" aria-hidden>

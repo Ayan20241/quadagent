@@ -378,39 +378,62 @@ export default function App() {
         </div>
       )}
       <div className="relative z-10 mx-auto w-full max-w-5xl px-5 pb-16">
-        {/* Nav */}
-        <header className="flex items-center justify-between py-6">
+        {/* Nav — sticky glass console bar */}
+        <header className="console-panel sticky top-3 z-30 mt-3 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
           <button
-            onClick={() => { setResult(null); setPhase("ask"); setLog([]); }}
-            className="flex items-center gap-2.5 text-left"
+            onClick={() => { setResult(null); setPhase("ask"); setLog([]); setChatOpen(false); }}
+            className="flex min-w-0 shrink-0 items-center gap-3 rounded-xl text-left"
             aria-label="QuadAgent home"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/40">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/40">
               <AgentIcon d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3zM9 12l2 2 4-4" />
             </span>
-            <span className="text-left leading-none">
-              <span className="font-display text-[1.35rem] font-bold tracking-tight">
+            <span className="leading-none">
+              <span className="font-display block text-[1.35rem] font-bold tracking-tight">
                 Quad<span className="text-accent italic">Agent</span>
               </span>
-              <span className="mono-label mt-1 block text-[0.58rem] text-muted">Self-verifying research</span>
-            </span>
-            <span className="ml-1 hidden items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-2.5 py-1 font-mono text-[0.65rem] font-bold tracking-[0.18em] text-accent sm:inline-flex">
-              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" /> LIVE
+              <span className="mono-label mt-1.5 hidden items-center gap-1.5 text-[0.55rem] text-muted min-[420px]:flex">
+                Self-verifying research
+                <span className="inline-flex items-center gap-1 font-bold text-accent">
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" /> LIVE
+                </span>
+              </span>
             </span>
           </button>
-          <div className="flex items-center gap-5">
-            <a href="#how" className="mono-label hidden text-muted transition hover:text-accent sm:block">How it works</a>
-            <a href="#why" className="mono-label hidden text-muted transition hover:text-accent sm:block">Why verify</a>
-            <a href="/benchmark" className="mono-label hidden text-muted transition hover:text-accent sm:block">Benchmark</a>
-            <ThemeToggle />
-            <label title="Try the full pipeline on built-in sample data — instant, no API quota used. Off = live web research." className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
+
+          <nav aria-label="Primary" className="hidden items-center rounded-full border border-line/70 bg-bg/40 p-1 lg:flex">
+            {[
+              ["#how", "How it works"],
+              ["#why", "Why verify"],
+              ["/benchmark", "Benchmark"],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="mono-label rounded-full px-3.5 py-2 text-[0.62rem] whitespace-nowrap text-muted transition hover:bg-accent/12 hover:text-accent"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1 rounded-full border border-line/70 bg-bg/40 p-1">
+            <ThemeToggle className="flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold text-muted transition hover:bg-accent/12 hover:text-accent" />
+            <span className="h-5 w-px bg-line/70" aria-hidden />
+            <label
+              title="Try the full pipeline on built-in sample data — instant, no API quota used. Off = live web research."
+              className={`flex h-8 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition ${
+                demo ? "bg-accent/15 text-accent" : "text-muted hover:bg-accent/12 hover:text-accent"
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={demo}
                 onChange={(e) => setDemo(e.target.checked)}
-                className="accent-(--color-accent)"
+                className="h-3.5 w-3.5 accent-(--color-accent)"
               />
-              Sample data
+              <span className="hidden sm:inline">Sample data</span>
+              <span className="sm:hidden">Sample</span>
             </label>
           </div>
         </header>
