@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   followUp,
   reportMarkdown,
+  uploadDocument,
   translateClaims,
   streamResearch,
   type Claim,
@@ -63,6 +64,12 @@ export default function App() {
   const [chatBusy, setChatBusy] = useState(false);
   const [hindi, setHindi] = useState<string[] | null>(null);
   const [hindiBusy, setHindiBusy] = useState(false);
+  const [docOpen, setDocOpen] = useState(false);
+  const [docUrl, setDocUrl] = useState("");
+  const [docText, setDocText] = useState("");
+  const [docTitle, setDocTitle] = useState("");
+  const [docWeb, setDocWeb] = useState(true);
+  const [docMsg, setDocMsg] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -94,6 +101,9 @@ export default function App() {
     setDoneNodes(new Set());
     setActiveNode("planner");
     try {
+      const doc = docText || docUrl
+        ? { text: docText, title: docTitle || "Document", url: docUrl, webSearch: docWeb }
+        : undefined;
       await streamResearch(trimmed, demo, (event) => {
         if (event.type === "log") {
           setLog((prev) => [...prev, ...event.lines]);
@@ -119,7 +129,7 @@ export default function App() {
           setError(event.message);
           setPhase("ask");
         }
-      });
+      }, doc);
     } catch (e) {
       setError(
         e instanceof Error
@@ -245,6 +255,74 @@ export default function App() {
                     </span>
                   </button>
                 ))}
+              </div>
+            )}
+          </div>
+
+          <div className="no-print mx-auto mt-4 max-w-2xl text-center">
+            <button
+              onClick={() => setDocOpen(!docOpen)}
+              className="text-xs font-semibold text-muted transition hover:text-accent"
+              aria-expanded={docOpen}
+            >
+              {docOpen ? "▾" : "▸"} Research your own document (PDF, URL, or pasted text)
+              {(docText || docUrl) && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-accent">attached</span>}
+            </button>
+            {docOpen && (
+              <div className="glass rise mt-3 space-y-3 rounded-3xl p-5 text-left">
+                <input
+                  value={docUrl}
+                  onChange={(e) => setDocUrl(e.target.value)}
+                  placeholder="Paste a URL to research…"
+                  aria-label="Document URL"
+                  className="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                />
+                <textarea
+                  value={docText}
+                  onChange={(e) => { setDocText(e.target.value); setDocTitle("Pasted text"); }}
+                  placeholder="…or paste document text here"
+                  aria-label="Document text"
+                  rows={4}
+                  className="w-full rounded-xl border border-line bg-bg px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                  <label className="cursor-pointer rounded-full border border-line px-4 py-2 font-semibold transition hover:border-accent hover:text-accent">
+                    Upload PDF / text
+                    <input
+                      type="file"
+                      accept=".pdf,.txt,.md"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        setDocMsg("Reading file…");
+                        try {
+                          const up = await uploadDocument(f);
+                          setDocText(up.text);
+                          setDocTitle(up.title);
+                          setDocMsg(`Attached: ${up.title} (${up.text.length.toLocaleString()} chars)`);
+                        } catch (err) {
+                          setDocMsg(err instanceof Error ? err.message : "Upload failed.");
+                        }
+                      }}
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input type="checkbox" checked={docWeb} onChange={(e) => setDocWeb(e.target.checked)} className="accent-[#5ecdc8]" />
+                    Also search the web
+                  </label>
+                  {(docText || docUrl) && (
+                    <button onClick={() => { setDocText(""); setDocUrl(""); setDocTitle(""); setDocMsg(""); }}
+                      className="font-semibold text-bad transition hover:underline">
+                      Remove document
+                    </button>
+                  )}
+                </div>
+                {docMsg && <p className="text-xs text-accent">{docMsg}</p>}
+                <p className="text-xs leading-5 text-muted">
+                  Document chunks join the source store — claims citing them
+                  face the same verbatim-quote check and critic panel.
+                </p>
               </div>
             )}
           </div>

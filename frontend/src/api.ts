@@ -54,15 +54,43 @@ const API_BASE =
   (import.meta.env.VITE_API_BASE as string | undefined) ??
   "http://localhost:8000";
 
+export interface DocumentInput {
+  text: string;
+  title: string;
+  url: string;
+  webSearch: boolean;
+}
+
+export async function uploadDocument(
+  file: File,
+): Promise<{ title: string; text: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const resp = await fetch(`${API_BASE}/upload`, { method: "POST", body: form });
+  if (!resp.ok) {
+    const data = await resp.json().catch(() => ({}));
+    throw new Error(data.detail ?? `Upload failed (${resp.status})`);
+  }
+  return resp.json();
+}
+
 export async function streamResearch(
   question: string,
   demo: boolean,
   onEvent: (event: StreamEvent) => void,
+  doc?: DocumentInput,
 ): Promise<void> {
   const resp = await fetch(`${API_BASE}/research/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, demo }),
+    body: JSON.stringify({
+      question,
+      demo,
+      document_text: doc?.text ?? "",
+      document_title: doc?.title ?? "Uploaded document",
+      document_url: doc?.url ?? "",
+      web_search: doc?.webSearch ?? true,
+    }),
   });
   if (!resp.ok || !resp.body) {
     throw new Error(`Backend returned ${resp.status}`);

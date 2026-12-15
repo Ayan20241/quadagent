@@ -39,7 +39,7 @@ class RunState(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, panel_llms: list | None = None):
+def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, panel_llms: list | None = None, document: list[Source] | None = None, web_search: bool = True):
     fast = fast_llm or llm
     def planner_node(state: RunState) -> RunState:
         subs = planner.plan(fast, state["question"])
@@ -54,11 +54,16 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
         }
 
     def retriever_node(state: RunState) -> RunState:
-        sources = retriever.retrieve(search, state["sub_questions"])
+        sources = list(document or [])
+        if web_search:
+            sources += retriever.retrieve(search, state["sub_questions"])
+        for i, source in enumerate(sources):
+            source.id = f"S{i + 1}"
+        doc_note = f" ({len(document)} from your document)" if document else ""
         return {
             "sources": sources,
             "log": state.get("log", [])
-            + [f"Retriever: collected {len(sources)} sources"],
+            + [f"Retriever: collected {len(sources)} sources{doc_note}"],
         }
 
     def writer_node(state: RunState) -> RunState:
@@ -225,10 +230,12 @@ def run_research(
     mode: str = "live",
     fast_llm: LLM | None = None,
     panel_llms: list | None = None,
+    document: list[Source] | None = None,
+    web_search: bool = True,
 ) -> ResearchResult:
     started = time.time()
     counting = CountingSearch(search)
-    final = build_graph(llm, counting, fast_llm, panel_llms).invoke(
+    final = build_graph(llm, counting, fast_llm, panel_llms, document, web_search).invoke(
         {"question": question, "log": []}
     )
     return ResearchResult(
@@ -252,13 +259,15 @@ def stream_research(
     mode: str = "live",
     fast_llm: LLM | None = None,
     panel_llms: list | None = None,
+    document: list[Source] | None = None,
+    web_search: bool = True,
 ):
     """Yield progress events as each agent finishes, then the final result.
     Events: {"type": "log", "node": str, "lines": [str]}
             {"type": "result", "result": ResearchResult}"""
     started = time.time()
     counting = CountingSearch(search)
-    graph = build_graph(llm, counting, fast_llm, panel_llms)
+    graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search)
     state: dict = {"question": question, "log": []}
     sent = 0
     for update in graph.stream(state, stream_mode="updates"):

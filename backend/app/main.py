@@ -3,7 +3,7 @@ live Agent Room. Without API keys everything runs in demo mode."""
 import json
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -31,6 +31,29 @@ app.add_middleware(
 class ResearchRequest(BaseModel):
     question: str
     demo: bool = False
+    document_text: str = ""
+    document_title: str = "Uploaded document"
+    document_url: str = ""
+    web_search: bool = True
+
+
+def _document(req: ResearchRequest):
+    """Resolve document inputs to source chunks (URL fetch may fail
+    politely — research continues web-only with the error surfaced)."""
+    from app.documents import document_sources, fetch_url_text
+
+    text, title, url = req.document_text, req.document_title, req.document_url
+    if url and not text:
+        try:
+            title, text = fetch_url_text(url)
+        except Exception as exc:
+            raise HTTPException(400, f"Could not fetch that URL: {exc}")
+    if not text.strip():
+        return None
+    sources = document_sources(text, title or "Document", url)
+    if not sources:
+        raise HTTPException(400, "Document had no readable text.")
+    return sources
 
 
 def _providers(demo: bool):
@@ -58,7 +81,7 @@ def health() -> dict:
 @app.post("/research", response_model=ResearchResult)
 def research(req: ResearchRequest) -> ResearchResult:
     llm, search, mode, fast, panel = _providers(req.demo)
-    return run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel)
+    return run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search)
 
 
 @app.post("/research/stream")
@@ -68,7 +91,7 @@ def research_stream(req: ResearchRequest) -> StreamingResponse:
     def events():
         try:
             for event in stream_research(
-                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel
+                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search
             ):
                 if event["type"] == "result":
                     payload = {
@@ -128,3 +151,26 @@ def translate(req: TranslateRequest) -> dict:
     if len(items) != len(req.texts):
         return {"translations": req.texts, "translated": False}
     return {"translations": [str(x) for x in items], "translated": True}
+
+
+@app.post("/upload")
+async def upload(file: UploadFile = File(...)) -> dict:
+    """Extract text from an uploaded PDF/text file (max 10 MB). The text
+    is returned to the browser and sent back with the research request —
+    nothing is stored server-side."""
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "File too large (max 10 MB).")
+    name = file.filename or "document"
+    try:
+        if name.lower().endswith(".pdf"):
+            from app.documents import extract_pdf_text
+
+            text = extract_pdf_text(data)
+        else:
+            text = data.decode("utf-8", errors="ignore")
+    except Exception as exc:
+        raise HTTPException(400, f"Could not read that file: {exc}")
+    if not text.strip():
+        raise HTTPException(400, "No readable text found in that file.")
+    return {"title": name, "text": text[:120_000], "chars": len(text)}
