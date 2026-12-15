@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="frontend/public/logo.png" alt="QuadAgent — Shield-Q logo" width="140" />
+</p>
+
 # QuadAgent — Self-Verifying Research Analyst
 
 A multi-agent research system where **every factual claim must cite a retrieved source — and survive an adversarial critic agent that tries to disprove it** before the report is published.
