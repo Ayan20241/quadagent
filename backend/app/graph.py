@@ -5,6 +5,7 @@ The critic reviews every claim. Rejected claims go back to the writer with
 the critic's reasons, up to settings.max_revision_rounds times. Claims that
 never pass are dropped and disclosed. Only SUPPORTED claims reach the
 report."""
+import time
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -19,10 +20,11 @@ from app.models import (
     UNSUPPORTED,
     Claim,
     ResearchResult,
+    RunStats,
     Source,
     VerificationStats,
 )
-from app.search import SearchProvider
+from app.search import CountingSearch, SearchProvider
 
 
 class RunState(TypedDict, total=False):
@@ -142,6 +144,21 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
             )
         stats = state["stats"]
         stats.dropped = len(state.get("dropped_claims", [])) + len(leftover)
+        # Claim confidence: panel agreement (50) + source quality (30)
+        # + quote specificity (20). Display signal, not a verdict input.
+        by_id = {s.id: s for s in state.get("sources", [])}
+        for claim in state.get("claims", []):
+            votes = claim.panel_votes or []
+            agree = (
+                sum(1 for v in votes if v["verdict"] == SUPPORTED) / len(votes)
+                if votes else 1.0
+            )
+            quality = (by_id.get(claim.source_id).quality_score or 55) / 100                 if by_id.get(claim.source_id) else 0.55
+            quote_words = len(claim.quote.split())
+            specificity = min(1.0, quote_words / 18)
+            claim.confidence = round(
+                100 * (0.5 * agree + 0.3 * quality + 0.2 * specificity)
+            )
         return {
             "pending": [],
             "dropped_claims": state.get("dropped_claims", []) + leftover,
@@ -177,6 +194,30 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
     return graph.compile()
 
 
+def _collect_stats(started: float, llms: list, search) -> RunStats:
+    models: list[str] = []
+    calls = 0
+    for llm in llms:
+        if llm is None:
+            continue
+        calls += getattr(llm, "calls", 0)
+        for m in getattr(llm, "models_used", []):
+            if m not in models:
+                models.append(m)
+    return RunStats(
+        seconds=round(time.time() - started, 1),
+        llm_calls=calls,
+        searches=getattr(search, "searches", 0),
+        models_used=models,
+    )
+
+
+def _summary(claims: list[Claim]) -> str:
+    """Extractive summary: the verified claims themselves, joined.
+    No LLM paraphrase — a summary must not introduce unverified wording."""
+    return " ".join(c.text for c in claims[:4])
+
+
 def run_research(
     question: str,
     llm: LLM,
@@ -185,7 +226,9 @@ def run_research(
     fast_llm: LLM | None = None,
     panel_llms: list | None = None,
 ) -> ResearchResult:
-    final = build_graph(llm, search, fast_llm, panel_llms).invoke(
+    started = time.time()
+    counting = CountingSearch(search)
+    final = build_graph(llm, counting, fast_llm, panel_llms).invoke(
         {"question": question, "log": []}
     )
     return ResearchResult(
@@ -195,6 +238,8 @@ def run_research(
         claims=final.get("claims", []),
         dropped_claims=final.get("dropped_claims", []),
         verification=final.get("stats", VerificationStats()),
+        stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting),
+        summary=_summary(final.get("claims", [])),
         log=final.get("log", []),
         mode=mode,
     )
@@ -211,7 +256,9 @@ def stream_research(
     """Yield progress events as each agent finishes, then the final result.
     Events: {"type": "log", "node": str, "lines": [str]}
             {"type": "result", "result": ResearchResult}"""
-    graph = build_graph(llm, search, fast_llm, panel_llms)
+    started = time.time()
+    counting = CountingSearch(search)
+    graph = build_graph(llm, counting, fast_llm, panel_llms)
     state: dict = {"question": question, "log": []}
     sent = 0
     for update in graph.stream(state, stream_mode="updates"):
@@ -230,6 +277,8 @@ def stream_research(
             claims=state.get("claims", []),
             dropped_claims=state.get("dropped_claims", []),
             verification=state.get("stats", VerificationStats()),
+            stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting),
+            summary=_summary(state.get("claims", [])),
             log=state.get("log", []),
             mode=mode,
         ),

@@ -51,3 +51,15 @@ _DEMO_SOURCES = [
 class FakeSearch:
     def search(self, query: str, max_results: int) -> list[dict]:
         return _DEMO_SOURCES[:max_results]
+
+
+class CountingSearch:
+    """Wraps a provider and counts searches for run stats."""
+
+    def __init__(self, inner):
+        self._inner = inner
+        self.searches = 0
+
+    def search(self, query: str, max_results: int) -> list[dict]:
+        self.searches += 1
+        return self._inner.search(query, max_results)

@@ -18,6 +18,7 @@ export interface Claim {
   verdict: string;
   verdict_reason: string;
   panel_votes?: { model: string; verdict: string; reason: string }[];
+  confidence?: number;
   round: number;
 }
 
@@ -38,6 +39,8 @@ export interface ResearchResult {
   claims: Claim[];
   dropped_claims: Claim[];
   verification: Verification;
+  stats?: { seconds: number; llm_calls: number; searches: number; models_used: string[] };
+  summary?: string;
   log: string[];
   mode: string;
 }

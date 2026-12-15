@@ -29,6 +29,7 @@ class Claim(BaseModel):
     verdict: str = ""  # SUPPORTED | UNSUPPORTED | CONTRADICTED | NEEDS_MORE_EVIDENCE
     verdict_reason: str = ""
     panel_votes: list[dict] = Field(default_factory=list)  # [{model, verdict, reason}]
+    confidence: int = 0  # 0-100, panel agreement + source quality + quote
     round: int = 0  # revision round in which this version was written
 
 
@@ -42,6 +43,13 @@ class VerificationStats(BaseModel):
     revision_rounds: int = 0
 
 
+class RunStats(BaseModel):
+    seconds: float = 0.0
+    llm_calls: int = 0
+    searches: int = 0
+    models_used: list[str] = Field(default_factory=list)
+
+
 class ResearchResult(BaseModel):
     question: str
     sub_questions: list[str] = Field(default_factory=list)
@@ -49,5 +57,7 @@ class ResearchResult(BaseModel):
     claims: list[Claim] = Field(default_factory=list)  # kept claims only
     dropped_claims: list[Claim] = Field(default_factory=list)
     verification: VerificationStats = Field(default_factory=VerificationStats)
+    stats: RunStats = Field(default_factory=RunStats)
+    summary: str = ""
     log: list[str] = Field(default_factory=list)
     mode: str = "live"  # "live" | "demo"

@@ -328,6 +328,12 @@ export default function App() {
                 </span>
               </div>
 
+              {result.summary && (
+                <p className="font-display mt-4 border-l-2 border-accent pl-4 text-base leading-7 text-muted italic">
+                  {result.summary}
+                </p>
+              )}
+
               {/* Trust bar */}
               <div className="mt-6 rounded-2xl border border-line/70 bg-bg/50 p-4">
                 <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -357,6 +363,15 @@ export default function App() {
                 </div>
               </div>
 
+              {result.stats && (
+                <p className="mt-3 font-mono text-xs text-muted">
+                  {result.stats.seconds}s · {result.stats.llm_calls} LLM calls ·{" "}
+                  {result.stats.searches} searches
+                  {result.stats.models_used.length > 0 &&
+                    ` · ${result.stats.models_used.join(", ")}`}
+                </p>
+              )}
+
               {/* Claims */}
               <ol className="mt-6 space-y-3">
                 {result.claims.map((claim, i) => (
@@ -371,6 +386,18 @@ export default function App() {
                       >
                         [{claim.source_id}]
                       </button>
+                      {claim.confidence ? (
+                        <span
+                          className={`ml-2 rounded-full border px-2 py-0.5 align-middle font-sans text-xs font-semibold ${
+                            claim.confidence >= 80 ? "border-good/40 text-good" :
+                            claim.confidence >= 65 ? "border-accent/40 text-accent" :
+                            "border-warn/40 text-warn"
+                          }`}
+                          title="Confidence: critic panel agreement + source quality + quote specificity"
+                        >
+                          {claim.confidence}% confidence
+                        </span>
+                      ) : null}
                     </p>
                     {selected === claim && sourceById.get(claim.source_id) && (
                       <div className="rise mt-3 rounded-xl border border-line bg-card/70 p-4 text-xs leading-5">
