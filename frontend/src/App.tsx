@@ -69,7 +69,7 @@ export default function App() {
   const [chatBusy, setChatBusy] = useState(false);
   const [hindi, setHindi] = useState<string[] | null>(null);
   const [hindiBusy, setHindiBusy] = useState(false);
-  const [docOpen, setDocOpen] = useState(false);
+  const [docOpen, setDocOpen] = useState(true);
   const [docUrl, setDocUrl] = useState("");
   const [docText, setDocText] = useState("");
   const [docTitle, setDocTitle] = useState("");
