@@ -3,12 +3,13 @@ live Agent Room. Without API keys everything runs in demo mode."""
 import json
 import os
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import settings
+from app.apikeys import require_api_key
 from app.followup import answer_followup
 from app.graph import run_research, stream_research
 from app.llm import FakeLLM, GroqLLM
@@ -174,3 +175,38 @@ async def upload(file: UploadFile = File(...)) -> dict:
     if not text.strip():
         raise HTTPException(400, "No readable text found in that file.")
     return {"title": name, "text": text[:120_000], "chars": len(text)}
+
+
+class VerifyRequest(BaseModel):
+    statement: str
+    demo: bool = False
+
+
+@app.post("/verify")
+def verify(req: VerifyRequest) -> dict:
+    from app.verify import verify_claim
+
+    llm, search, _mode, fast, panel = _providers(req.demo)
+    return verify_claim(fast or llm, search, panel, req.statement)
+
+
+@app.post("/api/v1/research", response_model=ResearchResult)
+def public_research(
+    req: ResearchRequest, _key: str = Depends(require_api_key)
+) -> ResearchResult:
+    """Public API: same verified pipeline, API-key auth + rate limit."""
+    llm, search, mode, fast, panel = _providers(req.demo)
+    return run_research(
+        req.question, llm, search, mode=mode, fast_llm=fast,
+        panel_llms=panel, document=_document(req), web_search=req.web_search,
+    )
+
+
+@app.post("/api/v1/verify")
+def public_verify(
+    req: VerifyRequest, _key: str = Depends(require_api_key)
+) -> dict:
+    from app.verify import verify_claim
+
+    llm, search, _mode, fast, panel = _providers(req.demo)
+    return verify_claim(fast or llm, search, panel, req.statement)

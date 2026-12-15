@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "QuadAgent — Verify any claim",
+  "version": "1.0.0",
+  "description": "Select text on any page and verify it with QuadAgent's adversarial critic panel.",
+  "permissions": ["contextMenus"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Verify with QuadAgent" }
+}

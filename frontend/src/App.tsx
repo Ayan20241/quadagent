@@ -4,6 +4,8 @@ import {
   reportMarkdown,
   uploadDocument,
   translateClaims,
+  verifyClaim,
+  type VerifyResult,
   streamResearch,
   type Claim,
   type ResearchResult,
@@ -70,6 +72,9 @@ export default function App() {
   const [docTitle, setDocTitle] = useState("");
   const [docWeb, setDocWeb] = useState(true);
   const [docMsg, setDocMsg] = useState("");
+  const [verifyState, setVerifyState] = useState<
+    { statement: string; busy: boolean; result?: VerifyResult; error?: string } | null
+  >(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -86,6 +91,18 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const claim = new URLSearchParams(window.location.search).get("verify");
+    if (!claim) return;
+    setVerifyState({ statement: claim, busy: true });
+    verifyClaim(claim, false)
+      .then((result) => setVerifyState({ statement: claim, busy: false, result }))
+      .catch(() =>
+        setVerifyState({ statement: claim, busy: false, error: "Verification failed — backend unreachable or quota reached. Try Demo mode research instead." }),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function run(q: string) {
@@ -333,6 +350,66 @@ export default function App() {
             </p>
           )}
         </section>
+
+        {verifyState && (
+          <section className="rise mx-auto mt-10 max-w-3xl">
+            <div className="glass rounded-[2rem] p-6 sm:p-8">
+              <p className="text-xs font-bold tracking-[0.18em] text-accent">CLAIM VERIFICATION</p>
+              <p className="font-display mt-3 text-2xl leading-snug font-semibold">
+                “{verifyState.statement}”
+              </p>
+              {verifyState.busy && (
+                <p className="mt-4 text-sm text-muted">
+                  Critic panel checking against live sources<span className="cursor-blink">▌</span>
+                </p>
+              )}
+              {verifyState.error && <p className="mt-4 text-sm text-bad">{verifyState.error}</p>}
+              {verifyState.result && (
+                <>
+                  <p className="mt-4">
+                    <span className={`rounded-full border px-3 py-1 text-sm font-bold ${
+                      verifyState.result.verdict === "SUPPORTED" ? "border-good/50 text-good" :
+                      verifyState.result.verdict === "CONTRADICTED" ? "border-bad/50 text-bad" :
+                      "border-warn/50 text-warn"
+                    }`}>
+                      {verifyState.result.verdict}
+                    </span>
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-muted">{verifyState.result.reason}</p>
+                  {verifyState.result.panel_votes && verifyState.result.panel_votes.length > 1 && (
+                    <ul className="mt-3 space-y-1 text-xs">
+                      {verifyState.result.panel_votes.map((vote, i) => (
+                        <li key={i} className="flex gap-2">
+                          <span className="font-mono text-muted">{vote.model}</span>
+                          <span className={vote.verdict === "SUPPORTED" ? "font-bold text-good" : "font-bold text-warn"}>
+                            {vote.verdict}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <ol className="mt-4 space-y-1.5">
+                    {verifyState.result.sources.map((s) => (
+                      <li key={s.id} className="text-xs text-muted">
+                        <span className="font-mono font-bold text-accent">[{s.id}]</span>{" "}
+                        <a href={s.url} target="_blank" rel="noreferrer" className="hover:text-ink hover:underline">
+                          {s.title}
+                        </a>
+                        {s.quality_label && <span> · {s.quality_label} source</span>}
+                      </li>
+                    ))}
+                  </ol>
+                  <button
+                    onClick={() => { setQuestion(verifyState.statement); setVerifyState(null); run(verifyState.statement); }}
+                    className="mt-5 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-bg transition hover:brightness-110"
+                  >
+                    Full research on this →
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Agent Room */}
         {(phase === "running" || result) && (
