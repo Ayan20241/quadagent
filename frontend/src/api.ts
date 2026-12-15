@@ -14,6 +14,7 @@ export interface Claim {
   drop_reason: string;
   verdict: string;
   verdict_reason: string;
+  panel_votes?: { model: string; verdict: string; reason: string }[];
   round: number;
 }
 

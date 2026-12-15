@@ -8,10 +8,10 @@ import {
 } from "./api";
 
 const AGENTS = [
-  { node: "planner", name: "Planner", role: "Breaks the question down" },
-  { node: "retriever", name: "Retriever", role: "Collects sources" },
-  { node: "writer", name: "Writer", role: "Drafts cited claims" },
-  { node: "critic", name: "Critic", role: "Tries to disprove every claim" },
+  { node: "planner", name: "Planner", role: "Breaks the question down", icon: "M4 6h16M4 12h10M4 18h13" },
+  { node: "retriever", name: "Retriever", role: "Collects live sources", icon: "M21 21l-4.3-4.3M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" },
+  { node: "writer", name: "Writer", role: "Drafts cited claims", icon: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" },
+  { node: "critic", name: "Critic", role: "Tries to disprove every claim", icon: "M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3zM9 12l2 2 4-4" },
 ] as const;
 
 const EXAMPLES = [
@@ -36,6 +36,15 @@ function loadHistory(): HistoryItem[] {
   }
 }
 
+function AgentIcon({ d, className }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" className={className ?? "h-5 w-5"} aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
 export default function App() {
   const [question, setQuestion] = useState("");
   const [demo, setDemo] = useState(false);
@@ -51,10 +60,22 @@ export default function App() {
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [log]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "/" && document.activeElement?.tagName !== "INPUT") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function run(q: string) {
     const trimmed = q.trim();
@@ -97,7 +118,7 @@ export default function App() {
     } catch (e) {
       setError(
         e instanceof Error
-          ? `Could not reach the backend (${e.message}). Is it running on port 8000?`
+          ? `Could not reach the backend (${e.message}).`
           : "Something went wrong.",
       );
       setPhase("ask");
@@ -126,295 +147,494 @@ export default function App() {
     (result?.sources ?? []).map((s) => [s.id, s]),
   );
   const v = result?.verification;
+  const landing = phase === "ask" && !result;
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-3xl px-5 py-10">
-      <header className="mb-10 flex items-baseline justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Quad<span className="text-accent">Agent</span>
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Research where every claim must survive its critic.
-          </p>
-        </div>
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
-          <input
-            type="checkbox"
-            checked={demo}
-            onChange={(e) => setDemo(e.target.checked)}
-            className="accent-[#5ecdc8]"
-          />
-          Demo mode
-        </label>
-      </header>
-
-      <div className="flex gap-2">
-        <input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && run(question)}
-          placeholder="What do you want researched?"
-          className="min-w-0 flex-1 rounded-full border border-line bg-card px-5 py-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
-        />
-        <button
-          onClick={() => run(question)}
-          disabled={phase === "running"}
-          className="shrink-0 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-bg transition hover:brightness-110 disabled:opacity-50"
-        >
-          {phase === "running" ? "Researching…" : "Research"}
-        </button>
-      </div>
-
-      {phase === "ask" && !result && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex}
-              onClick={() => {
-                setQuestion(ex);
-                run(ex);
-              }}
-              className="rounded-full border border-line px-4 py-2 text-xs text-muted transition hover:border-accent hover:text-ink"
-            >
-              {ex}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {error && (
-        <p className="mt-5 rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">
-          {error}
-        </p>
-      )}
-
-      {(phase === "running" || result) && (
-        <section className="rise mt-8">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {AGENTS.map((agent) => {
-              const active = activeNode === agent.node && phase === "running";
-              const done = doneNodes.has(agent.node);
-              return (
-                <div
-                  key={agent.node}
-                  className={`rounded-2xl border p-4 transition ${
-                    active
-                      ? "border-accent bg-card shadow-[0_0_24px_rgba(94,205,200,0.15)]"
-                      : "border-line bg-card/60"
-                  }`}
-                >
-                  <p className="flex items-center gap-2 text-sm font-semibold">
-                    {agent.name}
-                    {active && (
-                      <span className="pulse-dot inline-block h-2 w-2 rounded-full bg-accent" />
-                    )}
-                    {done && !active && <span className="text-good">✓</span>}
-                  </p>
-                  <p className="mt-1 text-xs text-muted">{agent.role}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            ref={logRef}
-            className="mt-4 max-h-44 overflow-y-auto rounded-2xl border border-line bg-card/40 px-4 py-3 font-mono text-xs leading-6 text-muted"
+    <div className="backdrop relative min-h-screen">
+      <div className="relative z-10 mx-auto w-full max-w-5xl px-5 pb-16">
+        {/* Nav */}
+        <header className="flex items-center justify-between py-6">
+          <button
+            onClick={() => { setResult(null); setPhase("ask"); setLog([]); }}
+            className="flex items-center gap-2.5 text-left"
+            aria-label="QuadAgent home"
           >
-            {log.map((line, i) => (
-              <p key={i} className={line.includes("✗") ? "text-bad" : ""}>
-                {line}
-              </p>
-            ))}
-            {phase === "running" && <p className="text-accent">Working…</p>}
-          </div>
-        </section>
-      )}
-
-      {result && v && (
-        <section className="rise mt-8">
-          <div className="rounded-2xl border border-line bg-card p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">Verified report</h2>
-              <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">
-                {result.mode} mode
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-muted">
-              {v.claims_checked} claims checked ·{" "}
-              <span className="text-good">{v.supported} supported</span> ·{" "}
-              <span className="text-warn">{v.unsupported} unsupported</span> ·{" "}
-              <span className="text-bad">{v.contradicted} contradicted</span> ·{" "}
-              {v.dropped} dropped · {v.revision_rounds} revision round
-              {v.revision_rounds === 1 ? "" : "s"}
-            </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line/40">
-              <div
-                className="h-full rounded-full bg-accent transition-all"
-                style={{
-                  width: `${
-                    v.claims_checked
-                      ? Math.round((v.supported / v.claims_checked) * 100)
-                      : 0
-                  }%`,
-                }}
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/40">
+              <AgentIcon d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3zM9 12l2 2 4-4" />
+            </span>
+            <span className="text-lg font-extrabold tracking-tight">
+              Quad<span className="text-accent">Agent</span>
+            </span>
+          </button>
+          <div className="flex items-center gap-5">
+            <a href="#how" className="hidden text-sm text-muted transition hover:text-ink sm:block">How it works</a>
+            <a href="#why" className="hidden text-sm text-muted transition hover:text-ink sm:block">Why verify</a>
+            <label className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
+              <input
+                type="checkbox"
+                checked={demo}
+                onChange={(e) => setDemo(e.target.checked)}
+                className="accent-[#5ecdc8]"
               />
-            </div>
+              Demo mode
+            </label>
+          </div>
+        </header>
 
-            <ul className="mt-5 space-y-3">
-              {result.claims.map((claim, i) => (
-                <li key={i} className="text-sm leading-6">
-                  {claim.text}{" "}
-                  <button
-                    onClick={() =>
-                      setSelected(selected === claim ? null : claim)
-                    }
-                    className="rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent transition hover:bg-accent/30"
-                  >
-                    [{claim.source_id}]
-                  </button>
-                  {selected === claim && sourceById.get(claim.source_id) && (
-                    <div className="rise mt-2 rounded-xl border border-line bg-bg/60 p-4 text-xs leading-5">
-                      <p className="text-muted">Supporting quote</p>
-                      <p className="mt-1 italic">“{claim.quote}”</p>
-                      <p className="mt-3 text-muted">Critic verdict</p>
-                      <p className="mt-1">
-                        <span className="font-semibold text-good">
-                          {claim.verdict}
-                        </span>{" "}
-                        — {claim.verdict_reason}
-                      </p>
-                      <a
-                        href={sourceById.get(claim.source_id)!.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-3 inline-block text-accent underline-offset-2 hover:underline"
-                      >
-                        {sourceById.get(claim.source_id)!.title} ↗
-                      </a>
-                    </div>
-                  )}
-                </li>
-              ))}
-              {result.claims.length === 0 && (
-                <li className="text-sm text-muted">
-                  No claim survived verification. That is the system working —
-                  try a more specific question.
-                </li>
-              )}
-            </ul>
-
-            <div className="mt-6 border-t border-line pt-4">
-              <h3 className="text-sm font-semibold text-muted">
-                Ask a follow-up
-              </h3>
-              <p className="mt-1 text-xs text-muted">
-                Answers come only from the verified claims above — no new
-                unverified facts.
+        {/* Hero */}
+        <section className={landing ? "pt-10 sm:pt-16" : "pt-4"}>
+          {landing && (
+            <div className="rise mx-auto max-w-3xl text-center">
+              <p className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-accent">
+                <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" />
+                MULTI-AGENT · ADVERSARIALLY VERIFIED
               </p>
-              {chat.map((turn, i) => (
-                <div key={i} className="mt-3 space-y-1.5 text-sm leading-6">
-                  <p className="text-muted">You: {turn.q}</p>
-                  <p>
-                    {turn.a}
-                    {!turn.covered && (
-                      <button
-                        onClick={() => { setQuestion(turn.q); run(turn.q); }}
-                        className="ml-2 rounded-full border border-accent px-3 py-0.5 text-xs font-semibold text-accent transition hover:bg-accent/15"
-                      >
-                        Research this fresh
-                      </button>
-                    )}
-                  </p>
-                </div>
-              ))}
-              <div className="mt-3 flex gap-2">
-                <input
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && askFollowup()}
-                  placeholder="e.g. What does claim 1 mean?"
-                  className="min-w-0 flex-1 rounded-full border border-line bg-bg px-4 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
-                />
-                <button
-                  onClick={askFollowup}
-                  disabled={chatBusy}
-                  className="shrink-0 rounded-full border border-accent px-4 py-2 text-sm font-semibold text-accent transition hover:bg-accent/15 disabled:opacity-50"
-                >
-                  {chatBusy ? "Thinking…" : "Ask"}
-                </button>
-              </div>
+              <h1 className="font-display mt-6 text-5xl leading-[1.04] font-semibold tracking-tight sm:text-7xl">
+                Research where every claim must{" "}
+                <em className="gradient-text not-italic sm:italic">survive its critic.</em>
+              </h1>
+              <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
+                Four agents plan, retrieve, write — and then try to disprove
+                every claim before it ships. Citation is not verification.
+                QuadAgent does both.
+              </p>
+            </div>
+          )}
+
+          {/* Search */}
+          <div className={`rise rise-1 mx-auto ${landing ? "mt-10 max-w-2xl" : "max-w-3xl"}`}>
+            <div className="search-glow flex items-center gap-2 rounded-full border border-line bg-card/90 p-2 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] transition">
+              <span className="pl-3 text-muted">
+                <AgentIcon d="M21 21l-4.3-4.3M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" className="h-5 w-5" />
+              </span>
+              <input
+                ref={inputRef}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && run(question)}
+                placeholder="What do you want researched?"
+                aria-label="Research question"
+                className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none"
+              />
+              <kbd className="hidden rounded-md border border-line px-2 py-0.5 text-xs text-muted md:block">/</kbd>
+              <button
+                onClick={() => run(question)}
+                disabled={phase === "running"}
+                className="shrink-0 rounded-full bg-accent px-6 py-3 text-sm font-bold text-bg transition hover:brightness-110 disabled:opacity-50"
+              >
+                {phase === "running" ? "Researching…" : "Research"}
+              </button>
             </div>
 
-            {result.dropped_claims.length > 0 && (
-              <div className="mt-6 border-t border-line pt-4">
-                <h3 className="text-sm font-semibold text-muted">
-                  Dropped claims (disclosed)
-                </h3>
-                <ul className="mt-2 space-y-2">
-                  {result.dropped_claims.map((claim, i) => (
-                    <li key={i} className="text-xs leading-5 text-muted">
-                      <span className="line-through">{claim.text}</span>
-                      <span className="text-bad"> — {claim.drop_reason}</span>
-                    </li>
-                  ))}
-                </ul>
+            {landing && (
+              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex}
+                    onClick={() => { setQuestion(ex); run(ex); }}
+                    className="glass group rounded-2xl p-4 text-left text-sm leading-6 text-muted transition hover:-translate-y-0.5 hover:border-accent/60 hover:text-ink"
+                  >
+                    {ex}
+                    <span className="mt-2 block text-xs font-semibold text-accent opacity-0 transition group-hover:opacity-100">
+                      Research this →
+                    </span>
+                  </button>
+                ))}
               </div>
             )}
+          </div>
 
-            <div className="mt-6 border-t border-line pt-4">
-              <h3 className="text-sm font-semibold text-muted">Sources</h3>
-              <ol className="mt-2 space-y-1.5">
-                {result.sources.map((s) => (
-                  <li key={s.id} className="text-xs text-muted">
-                    <span className="font-semibold text-accent">[{s.id}]</span>{" "}
-                    <a
-                      href={s.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline-offset-2 hover:text-ink hover:underline"
+          {error && (
+            <p className="rise mx-auto mt-6 max-w-2xl rounded-2xl border border-bad/40 bg-bad/10 px-5 py-4 text-sm text-bad">
+              {error}
+            </p>
+          )}
+        </section>
+
+        {/* Agent Room */}
+        {(phase === "running" || result) && (
+          <section className="rise mx-auto mt-10 max-w-3xl" aria-label="Agent room">
+            <div className="relative">
+              <svg className="absolute top-1/2 left-0 hidden h-2 w-full -translate-y-1/2 sm:block" aria-hidden>
+                <line x1="6%" y1="4" x2="94%" y2="4" stroke="#3a4f6e" strokeWidth="2" />
+                <line x1="6%" y1="4" x2="94%" y2="4" stroke="#5ecdc8" strokeWidth="2"
+                  className={phase === "running" ? "flow-line" : ""} opacity={phase === "running" ? 0.9 : 0.25} />
+              </svg>
+              <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {AGENTS.map((agent) => {
+                  const active = activeNode === agent.node && phase === "running";
+                  const done = doneNodes.has(agent.node);
+                  return (
+                    <div
+                      key={agent.node}
+                      className={`rounded-3xl border p-4 transition-all duration-500 ${
+                        active
+                          ? "glass -translate-y-1 border-accent shadow-[0_0_36px_rgba(94,205,200,0.28)]"
+                          : "glass"
+                      }`}
                     >
-                      {s.title}
-                    </a>
+                      <div className="flex items-center justify-between">
+                        <span className={`grid h-10 w-10 place-items-center rounded-2xl ring-1 transition ${
+                          active ? "bg-accent text-bg ring-accent" : done ? "bg-accent/15 text-accent ring-accent/40" : "bg-bg/60 text-muted ring-line"
+                        }`}>
+                          <AgentIcon d={agent.icon} />
+                        </span>
+                        {active && <span className="pulse-dot h-2 w-2 rounded-full bg-accent" />}
+                        {done && !active && <span className="text-sm font-bold text-good">✓</span>}
+                      </div>
+                      <p className="mt-3 text-sm font-bold">{agent.name}</p>
+                      <p className="mt-0.5 text-xs leading-5 text-muted">{agent.role}</p>
+                      {active && <div className="shimmer mt-3 h-1 rounded-full" />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="glass mt-4 overflow-hidden rounded-3xl">
+              <div className="flex items-center gap-2 border-b border-line/70 px-4 py-2.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-bad/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-warn/70" />
+                <span className="h-2.5 w-2.5 rounded-full bg-good/70" />
+                <span className="ml-2 font-mono text-xs text-muted">agent-room — live verification log</span>
+              </div>
+              <div ref={logRef} className="max-h-52 overflow-y-auto px-4 py-3 font-mono text-xs leading-6 text-muted">
+                {log.map((line, i) => (
+                  <p key={i} className={line.includes("✗") ? "text-bad" : line.startsWith("Final") ? "font-semibold text-accent" : ""}>
+                    <span className="mr-2 text-line">›</span>{line}
+                  </p>
+                ))}
+                {phase === "running" && (
+                  <p className="text-accent">Working<span className="cursor-blink">▌</span></p>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Report */}
+        {result && v && (
+          <section className="rise mx-auto mt-8 max-w-3xl">
+            <article className="glass rounded-[2rem] p-6 sm:p-8">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold tracking-[0.18em] text-accent">VERIFIED REPORT</p>
+                  <h2 className="font-display mt-2 text-2xl leading-snug font-semibold sm:text-3xl">
+                    {result.question}
+                  </h2>
+                </div>
+                <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">
+                  {result.mode} mode
+                </span>
+              </div>
+
+              {/* Trust bar */}
+              <div className="mt-6 rounded-2xl border border-line/70 bg-bg/50 p-4">
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                  <span><strong>{v.claims_checked}</strong> <span className="text-muted">checked</span></span>
+                  <span className="text-good"><strong>{v.supported}</strong> supported</span>
+                  <span className="text-warn"><strong>{v.unsupported}</strong> unsupported</span>
+                  <span className="text-bad"><strong>{v.contradicted}</strong> contradicted</span>
+                  <span className="text-muted"><strong className="text-ink">{v.dropped}</strong> dropped</span>
+                  <span className="text-muted">{v.revision_rounds} revision round{v.revision_rounds === 1 ? "" : "s"}</span>
+                </div>
+                <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-line/40" role="img"
+                  aria-label={`${v.supported} of ${v.claims_checked} claims supported`}>
+                  <div className="h-full bg-good transition-all duration-700"
+                    style={{ width: `${v.claims_checked ? (v.supported / v.claims_checked) * 100 : 0}%` }} />
+                  <div className="h-full bg-warn transition-all duration-700"
+                    style={{ width: `${v.claims_checked ? (v.unsupported / v.claims_checked) * 100 : 0}%` }} />
+                  <div className="h-full bg-bad transition-all duration-700"
+                    style={{ width: `${v.claims_checked ? (v.contradicted / v.claims_checked) * 100 : 0}%` }} />
+                </div>
+              </div>
+
+              {/* Claims */}
+              <ol className="mt-6 space-y-3">
+                {result.claims.map((claim, i) => (
+                  <li key={i} className="rounded-2xl border border-line/60 bg-bg/40 p-4 transition hover:border-line">
+                    <p className="font-display text-[1.05rem] leading-7">
+                      <span className="mr-2 font-mono text-xs text-accent">C{i + 1}</span>
+                      {claim.text}{" "}
+                      <button
+                        onClick={() => setSelected(selected === claim ? null : claim)}
+                        className="rounded-md bg-accent/15 px-1.5 py-0.5 align-middle font-sans text-xs font-bold text-accent transition hover:bg-accent/30"
+                        aria-expanded={selected === claim}
+                      >
+                        [{claim.source_id}]
+                      </button>
+                    </p>
+                    {selected === claim && sourceById.get(claim.source_id) && (
+                      <div className="rise mt-3 rounded-xl border border-line bg-card/70 p-4 text-xs leading-5">
+                        <p className="font-semibold tracking-wide text-muted">SUPPORTING QUOTE</p>
+                        <p className="font-display mt-1 text-sm italic">“{claim.quote}”</p>
+                        <p className="mt-3 font-semibold tracking-wide text-muted">CRITIC VERDICT</p>
+                        <p className="mt-1">
+                          <span className="font-bold text-good">{claim.verdict}</span> — {claim.verdict_reason}
+                        </p>
+                        {claim.panel_votes && claim.panel_votes.length > 1 && (
+                          <>
+                            <p className="mt-3 font-semibold tracking-wide text-muted">CRITIC PANEL VOTES</p>
+                            <ul className="mt-1.5 space-y-1">
+                              {claim.panel_votes.map((vote, vi) => (
+                                <li key={vi} className="flex flex-wrap gap-x-2">
+                                  <span className="font-mono text-muted">{vote.model}</span>
+                                  <span className={vote.verdict === "SUPPORTED" ? "font-bold text-good" : "font-bold text-warn"}>
+                                    {vote.verdict}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+                        <a
+                          href={sourceById.get(claim.source_id)!.url}
+                          target="_blank" rel="noreferrer"
+                          className="mt-3 inline-block font-semibold text-accent underline-offset-2 hover:underline"
+                        >
+                          {sourceById.get(claim.source_id)!.title} ↗
+                        </a>
+                      </div>
+                    )}
                   </li>
                 ))}
+                {result.claims.length === 0 && (
+                  <li className="rounded-2xl border border-line/60 bg-bg/40 p-4 text-sm text-muted">
+                    No claim survived verification. That is the system working —
+                    try a more specific question.
+                  </li>
+                )}
               </ol>
+
+              {/* Follow-up chat */}
+              <div className="mt-6 border-t border-line/70 pt-5">
+                <h3 className="text-sm font-bold">Ask a follow-up</h3>
+                <p className="mt-1 text-xs text-muted">
+                  Answers come only from the verified claims above — no new unverified facts.
+                </p>
+                {chat.map((turn, i) => (
+                  <div key={i} className="rise mt-3 space-y-1.5 text-sm leading-6">
+                    <p className="text-muted">You: {turn.q}</p>
+                    <p>
+                      {turn.a}
+                      {!turn.covered && (
+                        <button
+                          onClick={() => { setQuestion(turn.q); run(turn.q); }}
+                          className="ml-2 rounded-full border border-accent px-3 py-0.5 text-xs font-semibold text-accent transition hover:bg-accent/15"
+                        >
+                          Research this fresh
+                        </button>
+                      )}
+                    </p>
+                  </div>
+                ))}
+                <div className="mt-3 flex gap-2">
+                  <input
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && askFollowup()}
+                    placeholder="e.g. What does claim C1 mean?"
+                    aria-label="Follow-up question"
+                    className="min-w-0 flex-1 rounded-full border border-line bg-bg px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    onClick={askFollowup}
+                    disabled={chatBusy}
+                    className="shrink-0 rounded-full border border-accent px-5 py-2.5 text-sm font-bold text-accent transition hover:bg-accent/15 disabled:opacity-50"
+                  >
+                    {chatBusy ? "Thinking…" : "Ask"}
+                  </button>
+                </div>
+              </div>
+
+              {result.dropped_claims.length > 0 && (
+                <div className="mt-6 border-t border-line/70 pt-5">
+                  <h3 className="text-sm font-bold text-muted">Dropped claims — disclosed, never hidden</h3>
+                  <ul className="mt-3 space-y-2">
+                    {result.dropped_claims.map((claim, i) => (
+                      <li key={i} className="rounded-xl border border-bad/25 bg-bad/5 px-4 py-3 text-xs leading-5 text-muted">
+                        <span className="line-through">{claim.text}</span>
+                        <span className="text-bad"> — {claim.drop_reason}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-6 border-t border-line/70 pt-5">
+                <h3 className="text-sm font-bold text-muted">Sources</h3>
+                <ol className="mt-3 space-y-2">
+                  {result.sources.map((s) => (
+                    <li key={s.id} className="flex gap-2.5 text-xs leading-5 text-muted">
+                      <span className="shrink-0 rounded bg-accent/12 px-1.5 py-0.5 font-mono font-bold text-accent">{s.id}</span>
+                      <a href={s.url} target="_blank" rel="noreferrer"
+                        className="underline-offset-2 transition hover:text-ink hover:underline">
+                        {s.title}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </article>
+          </section>
+        )}
+
+        {/* Landing sections */}
+        {landing && (
+          <>
+            <section className="rise rise-2 mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 text-center sm:grid-cols-4">
+              {[
+                ["4", "specialist agents"],
+                ["3", "critic panel models"],
+                ["100%", "claims verified"],
+                ["0", "unverified claims ship"],
+              ].map(([num, label]) => (
+                <div key={label} className="glass rounded-3xl px-3 py-5">
+                  <p className="font-display text-3xl font-semibold text-accent">{num}</p>
+                  <p className="mt-1 text-xs text-muted">{label}</p>
+                </div>
+              ))}
+            </section>
+
+            <section id="how" className="mt-24 scroll-mt-10">
+              <p className="text-center text-xs font-bold tracking-[0.22em] text-accent">HOW IT WORKS</p>
+              <h2 className="font-display mx-auto mt-3 max-w-2xl text-center text-4xl font-semibold leading-tight">
+                A newsroom, not a chatbot.
+              </h2>
+              <div className="relative mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {AGENTS.map((agent, i) => (
+                  <div key={agent.node} className="glass group rounded-3xl p-6 transition hover:-translate-y-1 hover:border-accent/50">
+                    <div className="flex items-center justify-between">
+                      <span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent/12 text-accent ring-1 ring-accent/35">
+                        <AgentIcon d={agent.icon} />
+                      </span>
+                      <span className="font-display text-4xl font-semibold text-line transition group-hover:text-accent/50">
+                        {i + 1}
+                      </span>
+                    </div>
+                    <h3 className="mt-4 font-bold">{agent.name}</h3>
+                    <p className="mt-1.5 text-sm leading-6 text-muted">
+                      {[
+                        "Splits your question into checkable sub-questions before anything is searched.",
+                        "Gathers live web sources into a store with stable IDs. No ID, no claim.",
+                        "Drafts claims that must cite a source ID and a verbatim quote — checked in code.",
+                        "A panel of models tries to disprove every claim. Survivors ship; the rest are disclosed.",
+                      ][i]}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section id="why" className="mt-24 scroll-mt-10">
+              <div className="grid items-center gap-10 lg:grid-cols-2">
+                <div>
+                  <p className="text-xs font-bold tracking-[0.22em] text-accent">WHY VERIFICATION MATTERS</p>
+                  <h2 className="font-display mt-3 text-4xl font-semibold leading-tight">
+                    Citation is not verification.
+                  </h2>
+                  <p className="mt-4 leading-7 text-muted">
+                    AI tools cite real sources for claims those sources never
+                    made — a true quote attached to an overstated sentence.
+                    QuadAgent's critic reads the exact quote behind every
+                    claim and rejects anything the evidence doesn't fully
+                    support: inflated numbers, invented attribution, wider
+                    scope. Rejected claims get rewritten or dropped — and
+                    dropped claims are disclosed, never hidden.
+                  </p>
+                </div>
+                <div className="glass rounded-3xl p-6">
+                  <p className="text-xs font-bold tracking-wide text-muted">A REAL CATCH, FROM A LIVE RUN</p>
+                  <p className="font-display mt-3 text-lg leading-7">
+                    “RBI data shows UPI accounted for about 83.7% of India's
+                    total digital payment volume.”
+                  </p>
+                  <div className="mt-4 rounded-2xl border border-bad/35 bg-bad/8 p-4 text-sm leading-6">
+                    <p className="font-bold text-bad">✗ UNSUPPORTED — Critic</p>
+                    <p className="mt-1 text-muted">
+                      The quote confirms the 83.7% figure but never attributes
+                      it to RBI data. The claim adds a source the evidence
+                      doesn't name.
+                    </p>
+                  </div>
+                  <div className="mt-3 rounded-2xl border border-good/35 bg-good/8 p-4 text-sm leading-6">
+                    <p className="font-bold text-good">✓ SUPPORTED — after revision</p>
+                    <p className="mt-1 text-muted">
+                      “UPI accounted for about 83.7% of India's total digital
+                      payment volume.” — exactly what the source says.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="mt-24">
+              <p className="text-center text-xs font-bold tracking-[0.22em] text-accent">BUILT FOR TRUST</p>
+              <h2 className="font-display mx-auto mt-3 max-w-2xl text-center text-4xl font-semibold leading-tight">
+                Every number traceable. Every rejection visible.
+              </h2>
+              <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["Verbatim-quote enforcement", "Quotes are checked character-by-character against source text in code. Fabricated citations die instantly."],
+                  ["Multi-model critic panel", "Three different model families vote on each claim. A split panel means no claim ships."],
+                  ["Counter-evidence search", "Supported claims still face a search for sources that contradict them."],
+                  ["Revision loop", "Rejected claims go back to the writer with the critic's reasons — fix it or lose it."],
+                  ["Dropped-claim disclosure", "What didn't survive is shown with reasons. Transparency is a feature, not a footnote."],
+                  ["Follow-ups, grounded", "Ask about the report and answers cite only verified claims — never fresh hallucinations."],
+                ].map(([title, body]) => (
+                  <div key={title} className="glass rounded-3xl p-6 transition hover:border-accent/50">
+                    <h3 className="font-bold">{title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-muted">{body}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* History */}
+        {history.length > 0 && phase !== "running" && (
+          <section className="mx-auto mt-14 max-w-3xl">
+            <h2 className="text-sm font-bold text-muted">Past research</h2>
+            <div className="mt-3 space-y-2">
+              {history.map((item, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    setQuestion(item.question);
+                    setResult(item.result);
+                    setLog(item.result.log);
+                    setChat([]);
+                    setPhase("done");
+                    setSelected(null);
+                  }}
+                  className="glass flex w-full items-center justify-between rounded-2xl px-5 py-3.5 text-left text-sm transition hover:border-accent/60"
+                >
+                  <span className="min-w-0 truncate">{item.question}</span>
+                  <span className="ml-4 shrink-0 text-xs text-muted">
+                    {item.result.verification.supported} verified ·{" "}
+                    {new Date(item.at).toLocaleDateString()}
+                  </span>
+                </button>
+              ))}
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        )}
 
-      {history.length > 0 && phase !== "running" && (
-        <section className="mt-10">
-          <h2 className="text-sm font-semibold text-muted">Past research</h2>
-          <div className="mt-3 space-y-2">
-            {history.map((item, i) => (
-              <button
-                key={i}
-                onClick={() => {
-                  setQuestion(item.question);
-                  setResult(item.result);
-                  setLog(item.result.log);
-                  setPhase("done");
-                  setSelected(null);
-                }}
-                className="flex w-full items-center justify-between rounded-xl border border-line bg-card/50 px-4 py-3 text-left text-sm transition hover:border-accent"
-              >
-                <span className="min-w-0 truncate">{item.question}</span>
-                <span className="ml-4 shrink-0 text-xs text-muted">
-                  {item.result.verification.supported} verified ·{" "}
-                  {new Date(item.at).toLocaleDateString()}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <footer className="mt-14 text-center text-xs text-muted">
-        QuadAgent — planner · retriever · writer · critic. No claim ships
-        unverified.
-      </footer>
+        <footer className="mt-20 border-t border-line/60 pt-8 text-center">
+          <p className="font-display text-lg">
+            Quad<span className="text-accent">Agent</span>
+          </p>
+          <p className="mt-2 text-xs leading-5 text-muted">
+            Planner · Retriever · Writer · Critic — no claim ships unverified.
+            <br />
+            <a href="https://github.com/Ayan20241/quadagent" target="_blank" rel="noreferrer"
+              className="font-semibold text-accent underline-offset-2 hover:underline">
+              Open source on GitHub ↗
+            </a>
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }
