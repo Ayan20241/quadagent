@@ -30,5 +30,6 @@ def research(req: ResearchRequest) -> ResearchResult:
     if req.demo or not settings.live_ready:
         return run_research(req.question, FakeLLM(), FakeSearch(), mode="demo")
     llm = GroqLLM(settings.groq_api_key, settings.model)
+    fast = GroqLLM(settings.groq_api_key, settings.fast_model)
     search = TavilySearch(settings.tavily_api_key)
-    return run_research(req.question, llm, search, mode="live")
+    return run_research(req.question, llm, search, mode="live", fast_llm=fast)
