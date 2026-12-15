@@ -250,6 +250,7 @@ export default function App() {
     setResult(null);
     setHindi(null);
     setChat([]);
+    setChatOpen(false);
     setSelected(null);
     setError("");
     setLog([]);
@@ -993,45 +994,27 @@ export default function App() {
                 )}
               </ol>
 
-              {/* Follow-up chat */}
-              <div className="mt-6 border-t border-line/70 pt-5">
-                <h3 className="text-sm font-bold">Ask a follow-up</h3>
-                <p className="mt-1 text-xs text-muted">
-                  Answers come only from the verified claims above — no new unverified facts.
-                </p>
-                {chat.map((turn, i) => (
-                  <div key={i} className="rise mt-3 space-y-1.5 text-sm leading-6">
-                    <p className="text-muted">You: {turn.q}</p>
-                    <p>
-                      {turn.a}
-                      {!turn.covered && (
-                        <button
-                          onClick={() => { setQuestion(turn.q); run(turn.q); }}
-                          className="ml-2 rounded-full border border-accent px-3 py-0.5 text-xs font-semibold text-accent transition hover:bg-accent/15"
-                        >
-                          Research this fresh
-                        </button>
-                      )}
-                    </p>
-                  </div>
-                ))}
-                <div className="mt-3 flex gap-2">
-                  <input
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && askFollowup()}
-                    placeholder="e.g. What does claim C1 mean?"
-                    aria-label="Follow-up question"
-                    className="min-w-0 flex-1 rounded-full border border-line bg-bg px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
-                  />
-                  <button
-                    onClick={askFollowup}
-                    disabled={chatBusy}
-                    className="shrink-0 rounded-full border border-accent px-5 py-2.5 text-sm font-bold text-accent transition hover:bg-accent/15 disabled:opacity-50"
-                  >
-                    {chatBusy ? "Thinking…" : "Ask"}
-                  </button>
+              {/* Follow-ups live in their own window, not in the report */}
+              <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/8 px-5 py-4">
+                <div>
+                  <p className="font-display text-lg leading-snug font-semibold">Questions about this report?</p>
+                  <p className="mt-0.5 text-xs leading-5 text-muted">
+                    Follow-ups open in a separate window — answered only from verified claims.
+                  </p>
                 </div>
+                <button
+                  onClick={(e) => { chatOpenerRef.current = e.currentTarget; setChatOpen(true); }}
+                  aria-haspopup="dialog"
+                  className="relative shrink-0 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-bg transition hover:opacity-90"
+                >
+                  Ask a follow-up
+                  {chat.length > 0 && (
+                    <span className="absolute -top-2 -right-2 grid h-5 min-w-5 place-items-center rounded-full border border-line bg-card px-1 font-mono text-[0.65rem] font-bold text-accent"
+                      aria-label={`${chat.length} follow-up answers`}>
+                      {chat.length}
+                    </span>
+                  )}
+                </button>
               </div>
 
               {result.dropped_claims.length > 0 && (
@@ -1272,6 +1255,7 @@ export default function App() {
                     setResult(item.result);
                     setLog(item.result.log);
                     setChat([]);
+                    setChatOpen(false);
                     setPhase("done");
                     setSelected(null);
                   }}
@@ -1302,6 +1286,28 @@ export default function App() {
             </a>
           </p>
         </footer>
+
+        {/* Floating follow-up opener */}
+        {result && phase !== "running" && !chatOpen && (
+          <button
+            onClick={(e) => { chatOpenerRef.current = e.currentTarget; setChatOpen(true); }}
+            aria-haspopup="dialog"
+            className="rise no-print fixed right-5 bottom-5 z-30 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-bold text-bg shadow-2xl transition hover:-translate-y-0.5 hover:opacity-95"
+            style={{ boxShadow: "0 18px 44px -12px rgba(94,205,200,.55)" }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" className="h-4.5 w-4.5" aria-hidden>
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+            Ask a follow-up
+            {chat.length > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-bg px-1 font-mono text-[0.65rem] font-bold text-accent"
+                aria-label={`${chat.length} follow-up answers`}>
+                {chat.length}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* Follow-up window — separate drawer, not part of the report */}
         {chatOpen && result && (
