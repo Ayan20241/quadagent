@@ -299,9 +299,23 @@ export default function App() {
           {/* Search */}
           <div className={`rise rise-1 mx-auto ${landing ? "mt-10 max-w-2xl" : "max-w-3xl"}`}>
             <div className="search-glow flex items-center gap-2 rounded-full border border-line bg-card/90 p-2 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.7)] transition">
-              <span className="pl-3 text-muted">
-                <AgentIcon d="M21 21l-4.3-4.3M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16z" className="h-5 w-5" />
-              </span>
+              <label
+                title="Attach a document (PDF, .txt, .md) — or drag & drop it anywhere on the page"
+                className="ml-1 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-accent/15 hover:text-accent"
+              >
+                <AgentIcon d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" className="h-5 w-5" />
+                <input
+                  type="file"
+                  accept=".pdf,.txt,.md"
+                  className="hidden"
+                  aria-label="Attach document"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void attachFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
               <input
                 ref={inputRef}
                 value={question}
@@ -320,6 +334,25 @@ export default function App() {
                 {phase === "running" ? "Researching…" : "Research"}
               </button>
             </div>
+
+            {(docText || docUrl) ? (
+              <div className="mt-3 flex items-center justify-center gap-2 text-xs">
+                <span className="rounded-full border border-accent/50 bg-accent/10 px-3 py-1.5 font-semibold text-accent">
+                  Attached: {docTitle || docUrl}
+                </span>
+                <button
+                  onClick={() => { setDocText(""); setDocUrl(""); setDocTitle(""); setDocMsg(""); }}
+                  className="font-semibold text-bad transition hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <p className="mt-3 text-center text-xs text-muted">
+                Attach a PDF with the paperclip, or drag &amp; drop it anywhere on the page.
+              </p>
+            )}
+            {docMsg && !docOpen && <p className="mt-2 text-center text-xs text-accent">{docMsg}</p>}
 
             {landing && (
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
