@@ -316,7 +316,7 @@ export default function App() {
                 <div key={i} className="mt-3 space-y-1.5 text-sm leading-6">
                   <p className="text-muted">You: {turn.q}</p>
                   <p>
-                    {turn.answer}
+                    {turn.a}
                     {!turn.covered && (
                       <button
                         onClick={() => { setQuestion(turn.q); run(turn.q); }}
