@@ -76,7 +76,20 @@ def _providers(demo: bool):
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "live_ready": settings.live_ready}
+    from app import store
+
+    return {
+        "status": "ok",
+        "live_ready": settings.live_ready,
+        "persistence": store.enabled(),
+    }
+
+
+@app.get("/features")
+def features() -> dict:
+    from app import store
+
+    return {"shareable_links": store.enabled(), "watch_topics": store.enabled()}
 
 
 @app.post("/research", response_model=ResearchResult)
@@ -210,3 +223,75 @@ def public_verify(
 
     llm, search, _mode, fast, panel = _providers(req.demo)
     return verify_claim(fast or llm, search, panel, req.statement)
+
+
+class ShareRequest(BaseModel):
+    result: ResearchResult
+
+
+@app.post("/share")
+def share(req: ShareRequest) -> dict:
+    from app import store
+
+    if not store.enabled():
+        raise HTTPException(503, "Shareable links need Supabase setup (docs/SUPABASE_SETUP.md).")
+    report_id = store.save_report(req.result.question, req.result.model_dump())
+    return {"id": report_id, "path": f"/r/{report_id}"}
+
+
+@app.get("/shared/{report_id}")
+def shared(report_id: str) -> dict:
+    from app import store
+
+    row = store.load_report(report_id)
+    if not row:
+        raise HTTPException(404, "Report not found (or persistence disabled).")
+    return row
+
+
+class WatchRequest(BaseModel):
+    question: str
+
+
+@app.post("/watch")
+def watch_add(req: WatchRequest) -> dict:
+    from app import store
+
+    if not store.enabled():
+        raise HTTPException(503, "Watch topics need Supabase setup (docs/SUPABASE_SETUP.md).")
+    return {"id": store.add_watch_topic(req.question)}
+
+
+@app.get("/watch")
+def watch_list() -> dict:
+    from app import store
+
+    return {"topics": store.list_watch_topics()}
+
+
+@app.post("/watch/{topic_id}/check")
+def watch_check(topic_id: str, demo: bool = False) -> dict:
+    """Re-run a watched question and diff verified claims vs last check.
+    Call from any scheduler (cron-job.org free, GitHub Actions, etc.)."""
+    from app import store
+
+    topics = {t["id"]: t for t in store.list_watch_topics()}
+    topic = topics.get(topic_id)
+    if not topic:
+        raise HTTPException(404, "Watch topic not found.")
+    llm, search, mode, fast, panel = _providers(demo)
+    result = run_research(
+        topic["question"], llm, search, mode=mode, fast_llm=fast, panel_llms=panel
+    )
+    old_claims = {
+        c["text"] for c in (topic.get("last_result") or {}).get("claims", [])
+    }
+    new_claims = {c.text for c in result.claims}
+    store.update_watch_topic(topic_id, result.model_dump())
+    return {
+        "question": topic["question"],
+        "changed": old_claims != new_claims,
+        "added": sorted(new_claims - old_claims),
+        "removed": sorted(old_claims - new_claims),
+        "result": result.model_dump(),
+    }

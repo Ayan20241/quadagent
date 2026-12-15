@@ -1,5 +1,14 @@
 # Self-Verifying Research Analyst — Project Spec
 
+> **Status (2026-12-16):** Built and live at https://quadagent.vercel.app
+> (backend https://quadagent-api.onrender.com), zero cost. Phases 1-5
+> complete: pipeline, critic panel, redesigned UI, eval harness with
+> public benchmark page (run in progress, partial results labelled),
+> follow-ups, document research, confidence scores, source scoring,
+> export, Hindi, public API, browser extension. Shareable links/watch
+> topics are code-complete behind Supabase env vars
+> (docs/SUPABASE_SETUP.md).
+
 **Name:** QuadAgent
 **Owner:** Ayan Ansari
 **One-liner:** A multi-agent research system where every factual claim in the final report must cite a retrieved source — and survive an adversarial critic agent that tries to disprove it.

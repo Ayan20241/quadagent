@@ -1,0 +1,9 @@
+{
+  "name": "QuadAgent — Self-Verifying Research",
+  "short_name": "QuadAgent",
+  "description": "Multi-agent research where every claim must survive an adversarial critic.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10141C",
+  "theme_color": "#10141C"
+}

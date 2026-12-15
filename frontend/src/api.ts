@@ -208,3 +208,33 @@ export async function verifyClaim(
   if (!resp.ok) throw new Error(`Backend returned ${resp.status}`);
   return resp.json();
 }
+
+
+export async function persistenceEnabled(): Promise<boolean> {
+  try {
+    const resp = await fetch(`${API_BASE}/features`);
+    if (!resp.ok) return false;
+    const data = await resp.json();
+    return Boolean(data.shareable_links);
+  } catch {
+    return false;
+  }
+}
+
+export async function shareReport(result: ResearchResult): Promise<string> {
+  const resp = await fetch(`${API_BASE}/share`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ result }),
+  });
+  if (!resp.ok) throw new Error(`Share failed (${resp.status})`);
+  const data = await resp.json();
+  return `${window.location.origin}${data.path}`;
+}
+
+export async function loadSharedReport(id: string): Promise<ResearchResult> {
+  const resp = await fetch(`${API_BASE}/shared/${id}`);
+  if (!resp.ok) throw new Error(`Report not found (${resp.status})`);
+  const row = await resp.json();
+  return row.payload as ResearchResult;
+}

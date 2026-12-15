@@ -43,9 +43,12 @@ User question
 ## Tech stack
 
 - **Backend:** FastAPI (Python) + LangGraph agent orchestration
-- **LLM:** GROQ Llama 3 70B (critic runs a different model than the writer to avoid shared blind spots)
+- **LLM:** GROQ (writer on gpt-oss-120b; critic is a 3-model panel —
+  gpt-oss-20b + gpt-oss-120b + qwen3.8-27b voting, with a fallback chain
+  around free-tier per-model daily caps)
 - **Search:** Tavily API
-- **Database:** Supabase (Postgres + pgvector)
+- **Database:** Supabase (optional; enables shareable links + watch
+  topics — see [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md))
 - **Frontend:** React + TypeScript + Tailwind CSS, live agent-activity feed via SSE
 - **Deploy:** Vercel (frontend) + Render free tier (backend), Docker — zero cost
 
@@ -58,14 +61,42 @@ QuadAgent is measured, not vibes. A 50-question benchmark compares the full pipe
 - **Factual accuracy** vs ground truth
 - **Cost + latency** per report
 
-Results will be published here once Phase 4 completes.
+Live partial results: https://quadagent.vercel.app/benchmark
+(resumable harness, checkpointed per question, paced for free-tier
+quotas — partial numbers are labelled partial, never dressed up).
+
+## Features
+
+- **Adversarial verification** — verbatim-quote citation check in code,
+  multi-model critic panel, counter-evidence search, revision loop,
+  dropped claims disclosed
+- **Claim confidence scores** — panel agreement + source quality + quote
+  specificity, per claim
+- **Source quality scoring** — domain/recency trust badges
+- **Follow-up chat** — answers only from verified claims, with citations
+- **Document research** — PDF upload, URL fetch, or pasted text joins
+  the source store under the same verification
+- **Single-claim verification** — `/?verify=<statement>` deep link +
+  browser extension ([extension/](extension/README.md))
+- **Export** — Markdown download, print/PDF; **Hindi** report toggle
+- **Run stats** — latency, LLM calls, searches, models per report
+- **Public API** — `POST /api/v1/research`, `POST /api/v1/verify` with
+  `X-API-Key` (SHA-256 hashes in `QUADAGENT_API_KEY_HASHES` env,
+  20 req/hour/key; disabled until configured)
+- **Shareable report links + watch topics** — code-complete, activates
+  with Supabase env vars ([setup guide](docs/SUPABASE_SETUP.md))
 
 ## Roadmap
 
 - [x] **Phase 1** — Skeleton pipeline: planner → retriever → writer, forced citations (demo mode works with zero keys; live mode needs GROQ + Tavily keys)
 - [x] **Phase 2** — Critic agent + revision loop + verification log
-- [x] **Phase 3** — Product UI: live agent room, clickable citations, history (deploy configs ready; Render + Vercel connect pending)
-- [ ] **Phase 4** — Evaluation harness + benchmark results
+- [x] **Phase 3** — Product UI + deploy (Vercel + Render, zero cost, live)
+- [x] **Phase 4** — Evaluation harness + public benchmark page (run in
+  progress, resumable across free-tier quota days)
+- [x] **Phase 5** — Critic panel, confidence, source scoring, follow-ups,
+  documents, export, Hindi, public API, browser extension, frontend redesign
+- [ ] **Phase 6** — Supabase activation (shareable links, watch topics):
+  code done, awaiting dashboard setup
 
 Full spec: [docs/SPEC.md](docs/SPEC.md)
 

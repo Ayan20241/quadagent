@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
   followUp,
+  loadSharedReport,
+  persistenceEnabled,
+  shareReport,
   reportMarkdown,
   uploadDocument,
   translateClaims,
@@ -72,6 +75,8 @@ export default function App() {
   const [docTitle, setDocTitle] = useState("");
   const [docWeb, setDocWeb] = useState(true);
   const [docMsg, setDocMsg] = useState("");
+  const [canShare, setCanShare] = useState(false);
+  const [shareMsg, setShareMsg] = useState("");
   const [verifyState, setVerifyState] = useState<
     { statement: string; busy: boolean; result?: VerifyResult; error?: string } | null
   >(null);
@@ -94,6 +99,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    persistenceEnabled().then(setCanShare);
+    const sharedMatch = window.location.pathname.match(/^\/r\/(.+)$/);
+    if (sharedMatch) {
+      loadSharedReport(sharedMatch[1])
+        .then((shared) => {
+          setResult(shared);
+          setQuestion(shared.question);
+          setLog(shared.log);
+          setPhase("done");
+        })
+        .catch(() => setError("That shared report could not be loaded."));
+    }
     const claim = new URLSearchParams(window.location.search).get("verify");
     if (!claim) return;
     setVerifyState({ statement: claim, busy: true });
@@ -175,6 +192,32 @@ export default function App() {
     }
   }
 
+  // Contradiction flagging: verified claims citing different percentages
+  // for overlapping subjects deserve a visible warning, not silent trust.
+  const contradictions = (() => {
+    if (!result) return [] as string[];
+    const pct = result.claims.map((c) => {
+      const m = c.text.match(/(\d+(?:\.\d+)?)\s*%/);
+      return m ? parseFloat(m[1]) : null;
+    });
+    const flags: string[] = [];
+    for (let i = 0; i < result.claims.length; i++) {
+      for (let j = i + 1; j < result.claims.length; j++) {
+        if (pct[i] === null || pct[j] === null) continue;
+        if (Math.abs(pct[i]! - pct[j]!) < 5) continue;
+        const wordsI = new Set(result.claims[i].text.toLowerCase().split(/\W+/));
+        const shared = result.claims[j].text.toLowerCase().split(/\W+/)
+          .filter((w) => w.length > 4 && wordsI.has(w));
+        if (shared.length >= 2) {
+          flags.push(
+            `C${i + 1} says ${pct[i]}% but C${j + 1} says ${pct[j]}% — sources may measure different periods or scopes. Check the quotes.`,
+          );
+        }
+      }
+    }
+    return flags;
+  })();
+
   const sourceById = new Map<string, Source>(
     (result?.sources ?? []).map((s) => [s.id, s]),
   );
@@ -201,6 +244,7 @@ export default function App() {
           <div className="flex items-center gap-5">
             <a href="#how" className="hidden text-sm text-muted transition hover:text-ink sm:block">How it works</a>
             <a href="#why" className="hidden text-sm text-muted transition hover:text-ink sm:block">Why verify</a>
+            <a href="/benchmark" className="hidden text-sm text-muted transition hover:text-ink sm:block">Benchmark</a>
             <label className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
               <input
                 type="checkbox"
@@ -513,6 +557,22 @@ export default function App() {
                   >
                     Export .md
                   </button>
+                  {canShare && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          const url = await shareReport(result);
+                          await navigator.clipboard.writeText(url);
+                          setShareMsg("Link copied: " + url);
+                        } catch {
+                          setShareMsg("Sharing failed — try again.");
+                        }
+                      }}
+                      className="rounded-full border border-accent px-3 py-1 text-xs font-semibold text-accent transition hover:bg-accent/15"
+                    >
+                      Share link
+                    </button>
+                  )}
                   <button
                     onClick={() => window.print()}
                     className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
@@ -522,6 +582,7 @@ export default function App() {
                 </div>
               </div>
 
+              {shareMsg && <p className="no-print mt-3 text-xs text-accent">{shareMsg}</p>}
               {result.summary && (
                 <p className="font-display mt-4 border-l-2 border-accent pl-4 text-base leading-7 text-muted italic">
                   {result.summary}
@@ -564,6 +625,15 @@ export default function App() {
                   {result.stats.models_used.length > 0 &&
                     ` · ${result.stats.models_used.join(", ")}`}
                 </p>
+              )}
+
+              {contradictions.length > 0 && (
+                <div className="mt-4 rounded-2xl border border-warn/40 bg-warn/8 p-4 text-sm leading-6">
+                  <p className="font-bold text-warn">⚠ Possible tension between verified claims</p>
+                  {contradictions.map((f, i) => (
+                    <p key={i} className="mt-1 text-muted">{f}</p>
+                  ))}
+                </div>
               )}
 
               {/* Claims */}

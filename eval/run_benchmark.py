@@ -8,10 +8,14 @@ Compares, on the same questions and the same retrieved sources:
 Headline metric: unsupported-claim rate in the PUBLISHED answer, judged by
 the critic's entailment check + verbatim citation validation.
 
-Usage:
-  python eval/run_benchmark.py --limit 5     # pilot
-  python eval/run_benchmark.py               # full 50 (quota: see README)
+Usage (resumable — checkpoint after every question):
+  python eval/run_benchmark.py --chunk 5     # next 5 unfinished questions
   python eval/run_benchmark.py --demo        # offline smoke test
+  python eval/run_benchmark.py --reset       # discard checkpoint
+
+Quota pacing: ~15-25 Tavily searches + ~10 LLM calls per question with
+QUADAGENT_MAX_SOURCES_PER_QUESTION=3 and counter-evidence judging only.
+50 questions ≈ 750-1,250 searches — spread over days/months on free tier.
 """
 import argparse
 import json
@@ -83,15 +87,29 @@ def aggregate(rows: list[dict], key: str) -> dict:
     }
 
 
+
+def load_checkpoint(path: Path) -> dict:
+    if path.exists():
+        try:
+            return json.loads(path.read_text())
+        except json.JSONDecodeError:
+            return {}
+    return {}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--limit", type=int, default=0,
+                        help="only consider the first N questions")
+    parser.add_argument("--chunk", type=int, default=5,
+                        help="max NEW questions this run (quota pacing)")
     parser.add_argument("--demo", action="store_true")
+    parser.add_argument("--reset", action="store_true",
+                        help="discard checkpoint and start over")
     args = parser.parse_args()
 
-    questions = json.loads(
-        (Path(__file__).parent / "questions.json").read_text()
-    )
+    questions = json.loads((Path(__file__).parent / "questions.json").read_text())
+    total = len(questions)
     if args.limit:
         questions = questions[: args.limit]
 
@@ -105,16 +123,24 @@ def main() -> int:
         search = TavilySearch(settings.tavily_api_key)
         mode = "live"
 
-    rows = []
-    for i, question in enumerate(questions, 1):
-        print(f"[{i}/{len(questions)}] {question}", flush=True)
+    checkpoint_path = Path(__file__).parent / "checkpoint.json"
+    checkpoint = {} if args.reset or mode == "demo" else load_checkpoint(checkpoint_path)
+    done = checkpoint.get("rows", {})
+    todo = [q for q in questions if q not in done][: args.chunk]
+    print(f"{len(done)}/{total} already done; running {len(todo)} new "
+          f"({mode} mode)", flush=True)
+
+    for question in todo:
+        print(f"[{len(done) + 1}/{total}] {question}", flush=True)
         try:
             row = run_one(question, llm, fast, search)
         except Exception as exc:
-            # Free-tier quotas run out mid-benchmark; keep partial results.
-            print(f"    stopped: {exc}", flush=True)
+            print(f"    stopped (quota?): {exc}", flush=True)
             break
-        rows.append(row)
+        done[question] = row
+        # Checkpoint after EVERY question — a quota wall loses nothing.
+        if mode == "live":
+            checkpoint_path.write_text(json.dumps({"rows": done}, indent=2))
         print(
             f"    baseline unsupported {row['baseline']['unsupported']}/"
             f"{row['baseline']['claims']} · quadagent unsupported "
@@ -122,17 +148,29 @@ def main() -> int:
             flush=True,
         )
 
+    rows = [done[q] for q in questions if q in done]
     summary = {
         "mode": mode,
+        "total_questions": total,
+        "completed_questions": len(rows),
+        "partial": len(rows) < total,
         "baseline": aggregate(rows, "baseline"),
         "quadagent": aggregate(rows, "quadagent"),
         "rows": rows,
     }
     out = Path(__file__).parent / "results.json"
     out.write_text(json.dumps(summary, indent=2))
+    # Public copy the frontend benchmark page renders.
+    public = Path(__file__).parent.parent / "frontend" / "public" / "benchmark.json"
+    public.parent.mkdir(parents=True, exist_ok=True)
+    public.write_text(json.dumps(summary, indent=2))
     print("\n=== Summary ===")
-    print(json.dumps({k: summary[k] for k in ("mode", "baseline", "quadagent")}, indent=2))
-    print(f"Full results: {out}")
+    print(json.dumps({k: summary[k] for k in
+                      ("mode", "completed_questions", "total_questions",
+                       "partial", "baseline", "quadagent")}, indent=2))
+    print(f"Results: {out}\nPublic copy: {public}")
+    if summary["partial"] and mode == "live":
+        print("Resume anytime: python eval/run_benchmark.py --chunk 5")
     return 0
 
 

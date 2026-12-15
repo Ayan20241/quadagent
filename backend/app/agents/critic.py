@@ -173,7 +173,9 @@ def review(
         if verdict == NEEDS_MORE_EVIDENCE and len(votes) > 1:
             tally = ", ".join(f"{v['model'].split('/')[-1]}: {v['verdict']}" for v in votes)
             reason = f"Critic panel split ({tally})"
-        if verdict == SUPPORTED:
+        import os
+
+        if verdict == SUPPORTED and os.getenv("QUADAGENT_COUNTER_EVIDENCE", "1") != "0":
             contradicted, counter_reason = check_counter_evidence(
                 judges[0], search, claim
             )
