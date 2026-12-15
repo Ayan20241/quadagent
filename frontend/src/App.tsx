@@ -357,6 +357,18 @@ export default function App() {
                 >
                   <p className="text-sm font-semibold text-ink">Drag &amp; drop a PDF or text file here</p>
                   <p className="mt-1 text-xs text-muted">…or drop it anywhere on the page. Max 10 MB.</p>
+                  <label className="mt-3 inline-block cursor-pointer rounded-full bg-accent px-5 py-2 text-xs font-bold text-bg transition hover:brightness-110">
+                    Browse documents
+                    <input
+                      type="file"
+                      accept=".pdf,.txt,.md"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void attachFile(f);
+                      }}
+                    />
+                  </label>
                 </div>
                 <input
                   value={docUrl}
