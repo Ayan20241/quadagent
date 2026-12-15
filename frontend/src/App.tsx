@@ -328,7 +328,7 @@ export default function App() {
                 onKeyDown={(e) => e.key === "Enter" && run(question)}
                 placeholder="What do you want researched?"
                 aria-label="Research question"
-                className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base text-ink placeholder:text-muted focus:outline-none"
+                className="min-w-0 flex-1 appearance-none border-none bg-transparent px-1 py-2.5 text-base text-ink shadow-none outline-none ring-0 placeholder:text-muted focus:border-none focus:outline-none focus:ring-0"
               />
               <kbd className="hidden rounded-md border border-line px-2 py-0.5 text-xs text-muted md:block">/</kbd>
               <button
