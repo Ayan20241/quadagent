@@ -8,6 +8,8 @@ export interface Source {
   quality_label?: string;
   quality_kind?: string;
   relevance_score?: number;
+  semantic_score?: number;
+  source_type?: string;
 }
 
 export interface Claim {

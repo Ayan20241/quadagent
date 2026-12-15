@@ -1227,7 +1227,7 @@ export default function App() {
                       ) : null}
                       {s.relevance_score ? (
                         <span className="shrink-0 rounded-full border border-accent/40 px-2 py-0.5 font-mono text-[10px] text-accent">
-                          relevance {Math.round(s.relevance_score)}
+                          relevance {Math.round(s.relevance_score)}{s.semantic_score ? ` · semantic match ${Math.round(s.semantic_score)}` : ""}
                         </span>
                       ) : null}
                     </li>

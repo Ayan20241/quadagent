@@ -13,6 +13,7 @@ import math
 import re
 from collections import Counter
 
+from app.embeddings import embed, cosine as emb_cosine
 from app.models import Source
 
 _STOP = set(
@@ -67,7 +68,11 @@ def rank_sources(sources: list[Source], queries: list[str]) -> list[Source]:
         return sources
     vectors = _tfidf_vectors(docs + query_docs)
     doc_vecs, query_vecs = vectors[: len(docs)], vectors[len(docs):]
+    q_embs=[embed(q) for q in queries if q.strip()]
     for source, vec in zip(sources, doc_vecs):
-        best = max(_cosine(vec, qv) for qv in query_vecs)
-        source.relevance_score = round(best * 100, 1)
+        tfidf = max(_cosine(vec, qv) for qv in query_vecs)
+        emb = max(0.0, max(emb_cosine(embed(f"{source.title} {source.content}"), qe) for qe in q_embs))
+        source.semantic_score = round(emb * 100, 1)
+        # Hybrid retrieval: sparse TF-IDF (exact terms) + dense embedding
+        source.relevance_score = round((0.55*tfidf + 0.45*emb) * 100, 1)
     return sorted(sources, key=lambda s: -s.relevance_score)

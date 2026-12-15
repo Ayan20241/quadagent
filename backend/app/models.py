@@ -17,7 +17,9 @@ class Source(BaseModel):
     quality_score: int = 0
     quality_label: str = ""
     quality_kind: str = ""
-    relevance_score: float = 0.0  # TF-IDF cosine vs question, 0-100
+    relevance_score: float = 0.0  # hybrid TF-IDF+embedding, 0-100
+    semantic_score: float = 0.0  # dense embedding cosine, 0-100
+    source_type: str = "web"  # web|wikipedia|arxiv|document
 
 
 class Claim(BaseModel):
