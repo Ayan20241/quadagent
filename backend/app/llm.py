@@ -68,6 +68,19 @@ class FakeLLM:
     calls = 0
     models_used: list[str] = ["demo-fake"]
 
+
+    @staticmethod
+    def _resolve_source(user: str, quote: str, fallback: str = "S1") -> str:
+        """Demo claims must cite whichever ID semantic ranking assigned:
+        find the catalogue block [S#] whose text contains the quote."""
+        import re as _re
+        blocks = _re.split(r"\[(S\d+)\]", user)
+        # blocks: [pre, id, body, id, body, ...]
+        for i in range(1, len(blocks) - 1, 2):
+            if quote.lower() in blocks[i + 1].lower():
+                return blocks[i]
+        return fallback
+
     def complete(self, system: str, user: str) -> str:
         self.calls += 1
         if "PLANNER" in system:
@@ -84,7 +97,7 @@ class FakeLLM:
                     {
                         "text": "UPI accounts for the majority of digital "
                         "payment volume in India.",
-                        "source_id": "S1",
+                        "source_id": self._resolve_source(user, "UPI accounts for the majority"),
                         "quote": "UPI accounts for the majority of digital "
                         "payment volume in India",
                     }
@@ -95,17 +108,17 @@ class FakeLLM:
                 [
                     {
                         "text": "UPI processed 16.7 billion transactions in October 2026.",
-                        "source_id": "S1",
+                        "source_id": self._resolve_source(user, "UPI processed 16.7 billion"),
                         "quote": "UPI processed 16.7 billion transactions in October 2026",
                     },
                     {
                         "text": "UPI is accepted in 7 countries outside India.",
-                        "source_id": "S2",
+                        "source_id": self._resolve_source(user, "UPI acceptance has expanded", "S2"),
                         "quote": "UPI acceptance has expanded to seven countries",
                     },
                     {
                         "text": "UPI accounts for 90% of all digital payments in India.",
-                        "source_id": "S1",
+                        "source_id": self._resolve_source(user, "UPI accounts for the majority"),
                         "quote": "UPI accounts for the majority of digital "
                         "payment volume in India",
                     },

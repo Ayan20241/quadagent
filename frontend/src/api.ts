@@ -7,6 +7,7 @@ export interface Source {
   quality_score?: number;
   quality_label?: string;
   quality_kind?: string;
+  relevance_score?: number;
 }
 
 export interface Claim {

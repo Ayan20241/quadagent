@@ -69,7 +69,7 @@ class StubbornLLM(FakeLLM):
                 [
                     {
                         "text": "UPI processed 16.7 billion transactions in October 2026.",
-                        "source_id": "S1",
+                        "source_id": self._resolve_source(user, "UPI processed 16.7 billion"),
                         "quote": "UPI processed 16.7 billion transactions in October 2026",
                     }
                 ]

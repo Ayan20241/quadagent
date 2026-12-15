@@ -1225,6 +1225,11 @@ export default function App() {
                           {s.quality_label} · {s.quality_score}
                         </span>
                       ) : null}
+                      {s.relevance_score ? (
+                        <span className="shrink-0 rounded-full border border-accent/40 px-2 py-0.5 font-mono text-[10px] text-accent">
+                          relevance {Math.round(s.relevance_score)}
+                        </span>
+                      ) : null}
                     </li>
                   ))}
                 </ol>

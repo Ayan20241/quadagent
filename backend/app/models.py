@@ -17,6 +17,7 @@ class Source(BaseModel):
     quality_score: int = 0
     quality_label: str = ""
     quality_kind: str = ""
+    relevance_score: float = 0.0  # TF-IDF cosine vs question, 0-100
 
 
 class Claim(BaseModel):

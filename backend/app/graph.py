@@ -25,6 +25,7 @@ from app.models import (
     VerificationStats,
 )
 from app.search import CountingSearch, SearchProvider
+from app.semantic import rank_sources
 
 
 class RunState(TypedDict, total=False):
@@ -57,13 +58,18 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
         sources = list(document or [])
         if web_search:
             sources += retriever.retrieve(search, state["sub_questions"])
+        # Semantic ranking: writer sees the most relevant sources first
+        # (it reads the top of the store), IDs assigned after ranking.
+        sources = rank_sources(
+            sources, [state["question"]] + list(state["sub_questions"])
+        )
         for i, source in enumerate(sources):
             source.id = f"S{i + 1}"
         doc_note = f" ({len(document)} from your document)" if document else ""
         return {
             "sources": sources,
             "log": state.get("log", [])
-            + [f"Retriever: collected {len(sources)} sources{doc_note}"],
+            + [f"Retriever: collected {len(sources)} sources{doc_note}, semantically ranked"],
         }
 
     def writer_node(state: RunState) -> RunState:
@@ -116,6 +122,7 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
             extra = retriever.retrieve(search, [c.text for c in needy])
             known = {s.url for s in sources}
             fresh = [s for s in extra if s.url not in known]
+            fresh = rank_sources(fresh, [c.text for c in needy])
             for i, source in enumerate(fresh):
                 source.id = f"S{len(sources) + i + 1}"
             sources = sources + fresh
