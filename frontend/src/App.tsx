@@ -107,6 +107,7 @@ export default function App() {
   const [doneNodes, setDoneNodes] = useState<Set<string>>(new Set());
   const [log, setLog] = useState<string[]>([]);
   const [draftClaims, setDraftClaims] = useState<Claim[]>([]);
+  const [sourceFilter, setSourceFilter] = useState("all");
   const [result, setResult] = useState<ResearchResult | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Claim | null>(null);
@@ -1238,10 +1239,18 @@ export default function App() {
 
               <div className="mt-6 border-t border-line/70 pt-5">
                 <h3 className="text-sm font-bold text-muted">Sources</h3>
+                <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter sources by type">
+                  {["all", ...Array.from(new Set(result.sources.map((x) => x.source_type ?? "web")))].map((t) => (
+                    <button key={t} onClick={() => setSourceFilter(t)} aria-pressed={sourceFilter === t}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${sourceFilter === t ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:border-accent hover:text-accent"}`}>
+                      {t} ({t === "all" ? result.sources.length : result.sources.filter((x) => (x.source_type ?? "web") === t).length})
+                    </button>))}
+                </div>
                 <ol className="mt-3 space-y-2">
-                  {result.sources.map((s) => (
+                  {result.sources.filter((s) => sourceFilter === "all" || (s.source_type ?? "web") === sourceFilter).map((s) => (
                     <li key={s.id} className="flex gap-2.5 text-xs leading-5 text-muted">
                       <span className="shrink-0 rounded bg-accent/12 px-1.5 py-0.5 font-mono font-bold text-accent">{s.id}</span>
+                      <span className="shrink-0 rounded-full border border-line px-2 py-0.5 font-semibold capitalize">{s.source_type ?? "web"}</span>
                       <a href={s.url} target="_blank" rel="noreferrer"
                         className="underline-offset-2 transition hover:text-ink hover:underline">
                         {s.title}

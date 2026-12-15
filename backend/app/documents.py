@@ -39,6 +39,7 @@ def document_sources(text: str, title: str, url: str = "") -> list[Source]:
             quality_score=score,
             quality_label=label,
             quality_kind=kind,
+            source_type="document",
         )
         for i, chunk in enumerate(chunk_text(text))
     ]

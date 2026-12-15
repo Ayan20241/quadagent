@@ -28,6 +28,7 @@ def retrieve(search: SearchProvider, sub_questions: list[str]) -> list[Source]:
                     quality_score=score,
                     quality_label=label,
                     quality_kind=kind,
+                    source_type=hit.get("source_type", "web"),
                 )
             )
     return sources

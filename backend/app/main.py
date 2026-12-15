@@ -86,7 +86,7 @@ def _providers(demo: bool):
         ]
     return (
         GroqLLM(settings.groq_api_key, settings.model),
-        CachedSearch(TavilySearch(settings.tavily_api_key)),
+        CachedSearch(__import__("app.multisource", fromlist=["MultiSourceSearch"]).MultiSourceSearch(TavilySearch(settings.tavily_api_key))),
         "live",
         GroqLLM(settings.groq_api_key, settings.fast_model),
         panel,
