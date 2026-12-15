@@ -1,0 +1,67 @@
+# Veritas — Self-Verifying Research Analyst
+
+A multi-agent research system where **every factual claim must cite a retrieved source — and survive an adversarial critic agent that tries to disprove it** before the report is published.
+
+> AI chatbots answer fluently but hallucinate facts and invent citations. Citation is not verification: a model can cite a real source for a claim the source never made. Veritas closes that gap with adversarial verification built into the pipeline.
+
+## How it works
+
+```
+User question
+     │
+     ▼
+┌──────────┐   sub-questions    ┌────────────┐
+│ PLANNER  │ ─────────────────▶ │ RETRIEVER  │──▶ web search + fetch + chunk + embed
+└──────────┘                    └─────┬──────┘
+                                      │ sources (with IDs)
+                                      ▼
+                                ┌──────────┐   draft claims, each with source_id + quote
+                                │  WRITER  │ ──────────────────────────────┐
+                                └──────────┘                               ▼
+                                      ▲                            ┌──────────┐
+                                      │ revise / drop claims       │  CRITIC  │
+                                      └────────────────────────────│ verdicts │
+                                                                   └─────┬────┘
+                                                                         │ all claims pass
+                                                                         ▼
+                                                              Final report + citations
+                                                              + verification log
+```
+
+- **Planner** — breaks the question into independently searchable sub-questions
+- **Retriever** — builds a source store; every source gets an ID. The writer may only cite IDs that exist.
+- **Writer** — drafts claims, each with a source ID and the exact supporting quote
+- **Critic** — checks every claim three ways: entailment (does the quote support it?), counter-evidence search, and citation validity (verbatim quote check in code, not by LLM). Failed claims are revised or dropped — and drops are disclosed in the report.
+
+## Tech stack
+
+- **Backend:** FastAPI (Python) + LangGraph agent orchestration
+- **LLM:** GROQ Llama 3 70B (critic runs a different model than the writer to avoid shared blind spots)
+- **Search:** Tavily API
+- **Database:** Supabase (Postgres + pgvector)
+- **Frontend:** React + TypeScript + Tailwind CSS, live agent-activity feed via SSE
+- **Deploy:** Vercel (frontend) + Railway/Render (backend), Docker
+
+## Evaluation
+
+Veritas is measured, not vibes. A 50-question benchmark compares the full pipeline against a single-model baseline on:
+
+- **Unsupported claim rate** (headline metric)
+- **Citation precision** — % of quotes verbatim in the cited source
+- **Factual accuracy** vs ground truth
+- **Cost + latency** per report
+
+Results will be published here once Phase 4 completes.
+
+## Roadmap
+
+- [ ] **Phase 1** — Skeleton pipeline: planner → retriever → writer, forced citations
+- [ ] **Phase 2** — Critic agent + revision loop + verification log
+- [ ] **Phase 3** — Product UI: live agent room, clickable citations, auth, deploy
+- [ ] **Phase 4** — Evaluation harness + benchmark results
+
+Full spec: [docs/SPEC.md](docs/SPEC.md)
+
+## License
+
+MIT
