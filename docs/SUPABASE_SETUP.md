@@ -28,7 +28,7 @@ create table if not exists watch_topics (
   created_at timestamptz default now()
 );
 
--- Row Level Security ON, no public policies: only the service-role key
+-- Row Level Security ON, no public policies: only the secret key
 -- (held server-side on Render) can read/write. Browsers never see it.
 alter table reports enable row level security;
 alter table watch_topics enable row level security;
