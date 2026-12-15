@@ -100,6 +100,9 @@ partial, never dressed up. Ablation arms (`no-critic`, `single-judge`,
   20 req/hour/key; disabled until configured)
 - **Shareable report links + watch topics** — code-complete, activates
   with Supabase env vars ([setup guide](docs/SUPABASE_SETUP.md))
+- **Hybrid retrieval** — TF-IDF + 384-d embedding ranking, Wikipedia/arXiv
+  routing, source-type badges; **accounts, job queue, streaming claims,
+  eval-gated CI, cost/latency dashboard** at [/metrics](https://quadagent.vercel.app/metrics)
 - **Semantic retrieval** — TF-IDF cosine ranking of web + document sources
   against sub-questions, relevance score per source (pure Python, zero
   cost; [why not neural embeddings yet](docs/ARCHITECTURE.md#retrieval-rag-design))
@@ -128,8 +131,12 @@ Architecture, scaling tradeoffs and benchmark methodology:
   documents, export, Hindi, public API, browser extension, frontend redesign
 - [x] **Phase 6** — Elevation: semantic retrieval, caching, rate limiting,
   observability, benchmark ablations, load test, architecture docs
-- [ ] **Phase 7** — Supabase activation (shareable links, watch topics):
-  code done, awaiting dashboard setup
+- [x] **Phase 7** — Supabase live (shareable links + watch topics verified),
+  CI green, Shield-Q identity, dark/light themes
+- [x] **Phase 8** — Google-level elevation: hybrid embeddings retrieval,
+  accounts UI, job queue, streaming claims, eval gate in CI, cost/latency
+  dashboard (/metrics), Wikipedia+arXiv multi-source, benchmark taxonomy,
+  Redis code-ready. Benchmark 5/50 partial, quota-paced
 
 Full spec: [docs/SPEC.md](docs/SPEC.md)
 
