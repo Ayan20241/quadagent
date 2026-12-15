@@ -206,13 +206,16 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
     return graph.compile()
 
 
-def _collect_stats(started: float, llms: list, search) -> RunStats:
+def _collect_stats(started: float, llms: list, search, agent_seconds=None) -> RunStats:
     models: list[str] = []
     calls = 0
+    prompt_tokens = completion_tokens = 0
     for llm in llms:
         if llm is None:
             continue
         calls += getattr(llm, "calls", 0)
+        prompt_tokens += getattr(llm, "prompt_tokens", 0)
+        completion_tokens += getattr(llm, "completion_tokens", 0)
         for m in getattr(llm, "models_used", []):
             if m not in models:
                 models.append(m)
@@ -221,6 +224,10 @@ def _collect_stats(started: float, llms: list, search) -> RunStats:
         llm_calls=calls,
         searches=getattr(search, "searches", 0),
         models_used=models,
+        agent_seconds={k: round(v, 2) for k, v in (agent_seconds or {}).items()},
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        est_cost_usd=0.0,  # Groq/Tavily free tiers; hook for paid pricing
     )
 
 
@@ -242,9 +249,16 @@ def run_research(
 ) -> ResearchResult:
     started = time.time()
     counting = CountingSearch(search)
-    final = build_graph(llm, counting, fast_llm, panel_llms, document, web_search).invoke(
-        {"question": question, "log": []}
-    )
+    graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search)
+    final: dict = {"question": question, "log": []}
+    agent_seconds: dict[str, float] = {}
+    node_started = time.time()
+    for update in graph.stream(final, stream_mode="updates"):
+        for node, partial in update.items():
+            agent_seconds[node] = agent_seconds.get(node, 0) + (time.time() - node_started)
+            node_started = time.time()
+            if partial:
+                final.update(partial)
     return ResearchResult(
         question=question,
         sub_questions=final.get("sub_questions", []),
@@ -252,7 +266,7 @@ def run_research(
         claims=final.get("claims", []),
         dropped_claims=final.get("dropped_claims", []),
         verification=final.get("stats", VerificationStats()),
-        stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting),
+        stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting, agent_seconds),
         summary=_summary(final.get("claims", [])),
         log=final.get("log", []),
         mode=mode,
@@ -277,8 +291,12 @@ def stream_research(
     graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search)
     state: dict = {"question": question, "log": []}
     sent = 0
+    agent_seconds: dict[str, float] = {}
+    node_started = time.time()
     for update in graph.stream(state, stream_mode="updates"):
         for node, partial in update.items():
+            agent_seconds[node] = agent_seconds.get(node, 0) + (time.time() - node_started)
+            node_started = time.time()
             if partial:
                 state.update(partial)
             lines = state.get("log", [])[sent:]
@@ -298,7 +316,7 @@ def stream_research(
             claims=state.get("claims", []),
             dropped_claims=state.get("dropped_claims", []),
             verification=state.get("stats", VerificationStats()),
-            stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting),
+            stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting, agent_seconds),
             summary=_summary(state.get("claims", [])),
             log=state.get("log", []),
             mode=mode,

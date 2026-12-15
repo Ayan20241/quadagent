@@ -131,7 +131,7 @@ def research(req: ResearchRequest, request: Request) -> ResearchResult:
     llm, search, mode, fast, panel = _providers(req.demo)
     result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search)
     research_cache.set(key, result)
-    metrics.record_run(result.mode, result.stats.seconds, result.verification)
+    metrics.record_run(result.mode, result.stats.seconds, result.verification, stats=result.stats)
     logger.info("research done mode=%s claims=%d dropped=%d seconds=%s",
                 result.mode, len(result.claims),
                 len(result.dropped_claims), result.stats.seconds)
@@ -162,7 +162,8 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
                     research_cache.set(key, event["result"])
                     metrics.record_run(event["result"].mode,
                                        event["result"].stats.seconds,
-                                       event["result"].verification)
+                                       event["result"].verification,
+                                       stats=event["result"].stats)
                     payload = {
                         "type": "result",
                         "result": event["result"].model_dump(),
@@ -401,7 +402,7 @@ def create_job(req: ResearchRequest, request: Request) -> dict:
                 for line in event["lines"]: progress(line)
             elif event["type"] == "result":
                 result = event["result"]
-        metrics.record_run(result.mode, result.stats.seconds, result.verification)
+        metrics.record_run(result.mode, result.stats.seconds, result.verification, stats=result.stats)
         return result.model_dump()
     return {"job_id": jobs.submit(run, req.question), "status": "queued"}
 

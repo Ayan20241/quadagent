@@ -12,14 +12,25 @@ _runs = Counter()               # mode -> count (live/demo/cached)
 _latencies: deque = deque(maxlen=500)
 _verdicts = Counter()
 _quota_errors = 0
+_agent_lat: dict[str, deque] = {}
+_tokens = Counter()
 _errors = 0
+_agent_lat: dict[str, deque] = {}
+_tokens = Counter()
 
 
-def record_run(mode: str, seconds: float, verification=None, cached: bool = False):
+def record_run(mode: str, seconds: float, verification=None, cached: bool = False, stats=None):
     with _lock:
         _runs["cached" if cached else mode] += 1
         if not cached:
             _latencies.append(seconds)
+        if stats is not None and not cached:
+            for node, secs in (getattr(stats, "agent_seconds", {}) or {}).items():
+                _agent_lat.setdefault(node, deque(maxlen=200)).append(secs)
+            _tokens["prompt"] += getattr(stats, "prompt_tokens", 0)
+            _tokens["completion"] += getattr(stats, "completion_tokens", 0)
+            _tokens["llm_calls"] += getattr(stats, "llm_calls", 0)
+            _tokens["searches"] += getattr(stats, "searches", 0)
         if verification is not None:
             _verdicts["supported"] += verification.supported
             _verdicts["unsupported"] += verification.unsupported
@@ -65,4 +76,10 @@ def snapshot() -> dict:
             "research_cache": research_cache.stats(),
             "search_cache": search_cache.stats(),
             "rate_limit_rejected": live_limiter.rejected + demo_limiter.rejected,
+            "agent_latency_seconds": {
+                node: {"avg": round(sum(v)/len(v),2) if v else 0,
+                       "p95": _percentile(list(v),95), "samples": len(v)}
+                for node, v in _agent_lat.items()},
+            "tokens": dict(_tokens),
+            "est_cost_usd": 0.0,
         }

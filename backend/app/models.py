@@ -51,6 +51,10 @@ class RunStats(BaseModel):
     llm_calls: int = 0
     searches: int = 0
     models_used: list[str] = Field(default_factory=list)
+    agent_seconds: dict = Field(default_factory=dict)  # planner/retriever/...
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    est_cost_usd: float = 0.0  # free tier = 0; estimate hook for paid tiers
 
 
 class ResearchResult(BaseModel):
