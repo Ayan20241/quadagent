@@ -912,7 +912,7 @@ export default function App() {
                 </div>
                 <div className="no-print flex flex-wrap gap-2">
                   <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">
-                    {result.mode} mode
+                    {result.mode} mode{result.cached ? " · cached" : ""}
                   </span>
                   <button
                     onClick={async () => {

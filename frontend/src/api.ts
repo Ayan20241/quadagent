@@ -44,6 +44,7 @@ export interface ResearchResult {
   summary?: string;
   log: string[];
   mode: string;
+  cached?: boolean;
 }
 
 export type StreamEvent =

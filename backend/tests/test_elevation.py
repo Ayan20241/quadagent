@@ -24,3 +24,30 @@ def test_semantic_ranking_empty_and_stopwords():
     assert tokenize("What is the UPI share?") == ["upi", "share"]
     s = [_src("a", "alpha beta gamma")]
     assert rank_sources(s, [])[0].relevance_score == 0.0
+
+
+def test_lru_cache_ttl_and_eviction():
+    import time as _t
+    from app.cache import LRUCache
+    c = LRUCache(maxsize=2, ttl_seconds=0.05)
+    c.set("a", 1); c.set("b", 2)
+    assert c.get("a") == 1
+    c.set("c", 3)  # evicts b (least recently used)
+    assert c.get("b") is None
+    _t.sleep(0.06)
+    assert c.get("a") is None  # TTL expired
+    assert 0 <= c.hit_rate <= 1
+
+
+def test_cached_search_and_research_key():
+    from app.cache import CachedSearch, LRUCache, research_key
+    calls = {"n": 0}
+    class Inner:
+        def search(self, q, m):
+            calls["n"] += 1
+            return [{"title": "t", "url": "u", "content": "c"}]
+    cs = CachedSearch(Inner(), LRUCache())
+    assert cs.search("UPI share", 4) == cs.search("upi  share", 4)
+    assert calls["n"] == 1
+    assert research_key("UPI?", False, "", "", True) == research_key(" upi? ", False, "", "", True)
+    assert research_key("UPI?", False, "", "", True) != research_key("UPI?", True, "", "", True)

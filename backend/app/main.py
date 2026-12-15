@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from app.cache import CachedSearch, research_cache, research_key
 from app.config import settings
 from app.apikeys import require_api_key
 from app.followup import answer_followup
@@ -67,7 +68,7 @@ def _providers(demo: bool):
         ]
     return (
         GroqLLM(settings.groq_api_key, settings.model),
-        TavilySearch(settings.tavily_api_key),
+        CachedSearch(TavilySearch(settings.tavily_api_key)),
         "live",
         GroqLLM(settings.groq_api_key, settings.fast_model),
         panel,
@@ -94,20 +95,40 @@ def features() -> dict:
 
 @app.post("/research", response_model=ResearchResult)
 def research(req: ResearchRequest) -> ResearchResult:
+    key = research_key(req.question, req.demo, req.document_text,
+                       req.document_url, req.web_search)
+    hit = research_cache.get(key)
+    if hit is not None:
+        cached = hit.model_copy(deep=True)
+        cached.cached = True
+        return cached
     llm, search, mode, fast, panel = _providers(req.demo)
-    return run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search)
+    result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search)
+    research_cache.set(key, result)
+    return result
 
 
 @app.post("/research/stream")
 def research_stream(req: ResearchRequest) -> StreamingResponse:
     llm, search, mode, fast, panel = _providers(req.demo)
 
+    key = research_key(req.question, req.demo, req.document_text,
+                       req.document_url, req.web_search)
+
     def events():
+        hit = research_cache.get(key)
+        if hit is not None:
+            cached = hit.model_copy(deep=True)
+            cached.cached = True
+            yield f"data: {json.dumps({'type': 'log', 'node': 'cache', 'lines': ['Cache: identical question researched recently — serving verified report']})}\n\n"
+            yield f"data: {json.dumps({'type': 'result', 'result': cached.model_dump()})}\n\n"
+            return
         try:
             for event in stream_research(
                 req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search
             ):
                 if event["type"] == "result":
+                    research_cache.set(key, event["result"])
                     payload = {
                         "type": "result",
                         "result": event["result"].model_dump(),

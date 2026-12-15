@@ -62,3 +62,4 @@ class ResearchResult(BaseModel):
     summary: str = ""
     log: list[str] = Field(default_factory=list)
     mode: str = "live"  # "live" | "demo"
+    cached: bool = False  # served from research cache
