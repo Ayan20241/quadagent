@@ -40,13 +40,29 @@ export default function Benchmark() {
   return (
     <div className="backdrop relative min-h-screen">
       <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-16">
-        <header className="flex items-center justify-between py-6">
-          <a href="/" className="text-lg font-extrabold tracking-tight">
-            Quad<span className="text-accent">Agent</span>
+        <header className="console-panel sticky top-3 z-30 mt-3 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
+          <a href="/" className="flex min-w-0 shrink-0 items-center gap-3 rounded-xl" aria-label="QuadAgent home">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/40">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden>
+                <path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3zM9 12l2 2 4-4" />
+              </svg>
+            </span>
+            <span className="leading-none">
+              <span className="font-display block text-[1.35rem] font-bold tracking-tight">
+                Quad<span className="text-accent italic">Agent</span>
+              </span>
+              <span className="mono-label mt-1.5 hidden text-[0.55rem] text-muted min-[420px]:block">
+                Public benchmark
+              </span>
+            </span>
           </a>
-          <div className="flex items-center gap-4">
-            <ThemeToggle />
-            <a href="/" className="text-sm text-muted transition hover:text-ink">← Back to research</a>
+          <div className="flex shrink-0 items-center gap-1 rounded-full border border-line/70 bg-bg/40 p-1">
+            <ThemeToggle className="flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold text-muted transition hover:bg-accent/12 hover:text-accent" />
+            <span className="h-5 w-px bg-line/70" aria-hidden />
+            <a href="/" className="flex h-8 items-center rounded-full px-3 text-xs font-semibold whitespace-nowrap text-muted transition hover:bg-accent/12 hover:text-accent">
+              ← <span className="hidden sm:inline">&nbsp;Back to research</span><span className="sm:hidden">&nbsp;Back</span>
+            </a>
           </div>
         </header>
 
