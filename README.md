@@ -14,6 +14,8 @@ A multi-agent research system where **every factual claim must cite a retrieved 
 
 - **App:** https://quadagent.vercel.app
 - **API:** https://quadagent-api.onrender.com/health
+- **Benchmark:** https://quadagent.vercel.app/benchmark · **Metrics:** https://quadagent.vercel.app/metrics
+- **Story:** [Citation is not verification](docs/BLOG_POST.md) · [2-min demo script](docs/DEMO_SCRIPT.md)
 - Free-tier note: the API sleeps after inactivity (first request can take
   ~50s) and daily LLM/search quotas cap live runs; demo mode always works.
 

@@ -1493,6 +1493,13 @@ export default function App() {
               className="font-semibold text-accent underline-offset-2 hover:underline">
               Open source on GitHub ↗
             </a>
+            {" · "}
+            <a href="/benchmark" className="font-semibold text-accent underline-offset-2 hover:underline">Benchmark</a>
+            {" · "}
+            <a href="/metrics" className="font-semibold text-accent underline-offset-2 hover:underline">Metrics</a>
+            {" · "}
+            <a href="https://github.com/Ayan20241/quadagent/blob/main/docs/BLOG_POST.md" target="_blank" rel="noreferrer"
+              className="font-semibold text-accent underline-offset-2 hover:underline">Architecture story</a>
           </p>
         </footer>
 
