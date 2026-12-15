@@ -14,6 +14,19 @@ def enabled() -> bool:
     return bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_KEY"))
 
 
+def auth_headers(key: str) -> dict:
+    """Supabase has two key generations:
+    - New (2025+): sb_publishable_… / sb_secret_… — NOT JWTs. Send the
+      key in the `apikey` header ONLY; `Authorization: Bearer sb_secret_…`
+      is rejected because it isn't a valid JWT.
+    - Legacy: anon / service_role JWTs — apikey + Bearer both work.
+    """
+    headers = {"apikey": key, "Content-Type": "application/json"}
+    if not key.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
 def _client():
     import httpx
 
@@ -21,11 +34,7 @@ def _client():
     key = os.environ["SUPABASE_KEY"]
     return httpx.Client(
         base_url=f"{base}/rest/v1",
-        headers={
-            "apikey": key,
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-        },
+        headers=auth_headers(key),
         timeout=15,
     )
 

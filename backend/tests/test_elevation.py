@@ -91,3 +91,12 @@ def test_metrics_snapshot():
     assert snap["verdicts"]["supported"] >= 3
     assert snap["latency_seconds"]["p95"] >= snap["latency_seconds"]["p50"]
     assert "research_cache" in snap and "uptime_seconds" in snap
+
+
+def test_supabase_new_key_format_headers():
+    from app.store import auth_headers
+    new = auth_headers("sb_secret_example")
+    assert new["apikey"] == "sb_secret_example"
+    assert "Authorization" not in new  # sb_ keys are not JWTs
+    legacy = auth_headers("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.legacy")
+    assert legacy["Authorization"].startswith("Bearer eyJ")

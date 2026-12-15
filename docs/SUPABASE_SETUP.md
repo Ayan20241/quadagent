@@ -37,14 +37,16 @@ alter table watch_topics enable row level security;
 ## 3. Copy the two values
 Left sidebar → **Settings → API**:
 - **Project URL** → looks like `https://abcdefgh.supabase.co`
-- **service_role** key (under "Project API keys") → long secret string.
+- **Secret key** (`sb_secret_…`, under "Secret keys" in the new
+  dashboard; older projects show a **service_role** JWT under
+  "Project API keys" — either works, the backend detects the format).
   ⚠️ This key is powerful. It goes ONLY into Render env vars — never
   into GitHub, chat, or the frontend.
 
 ## 4. Add env vars on Render
 Render dashboard → **quadagent-api** → **Environment** → add:
 - `SUPABASE_URL` = the Project URL
-- `SUPABASE_KEY` = the service_role key
+- `SUPABASE_KEY` = the **secret** key (`sb_secret_…`) — never the publishable key, never commit it
 
 **Save Changes** → wait for redeploy **Live**.
 
