@@ -29,8 +29,10 @@ class GroqLLM:
 
 class FakeLLM:
     """Canned responses keyed by the agent marker in the system prompt.
-    The writer deliberately emits one claim with a fabricated quote so
-    citation validation has something real to catch in demo mode."""
+    The demo script is deliberate:
+    - writer emits one claim with a fabricated quote (citation check drops it)
+    - writer overstates one claim beyond its quote (critic: UNSUPPORTED)
+    - writer revises it to match the quote (critic: SUPPORTED)"""
 
     def complete(self, system: str, user: str) -> str:
         if "PLANNER" in system:
@@ -39,6 +41,18 @@ class FakeLLM:
                     "How many UPI transactions were processed in the latest month?",
                     "In how many countries is UPI accepted?",
                     "What share of digital payments in India does UPI hold?",
+                ]
+            )
+        if "revising claims" in system:
+            return json.dumps(
+                [
+                    {
+                        "text": "UPI accounts for the majority of digital "
+                        "payment volume in India.",
+                        "source_id": "S1",
+                        "quote": "UPI accounts for the majority of digital "
+                        "payment volume in India",
+                    }
                 ]
             )
         if "WRITER" in system:
@@ -55,11 +69,33 @@ class FakeLLM:
                         "quote": "UPI acceptance has expanded to seven countries",
                     },
                     {
+                        "text": "UPI accounts for 90% of all digital payments in India.",
+                        "source_id": "S1",
+                        "quote": "UPI accounts for the majority of digital "
+                        "payment volume in India",
+                    },
+                    {
                         "text": "Cash usage in India has fallen to zero.",
                         "source_id": "S1",
                         "quote": "cash usage has fallen to zero across India",
                     },
                 ]
+            )
+        if "counter-evidence" in system:
+            return json.dumps(
+                {"contradicted": False, "reason": "No contradicting source found"}
+            )
+        if "CRITIC" in system:
+            if "90%" in user:
+                return json.dumps(
+                    {
+                        "verdict": "UNSUPPORTED",
+                        "reason": "Quote says 'majority', claim invents a "
+                        "precise 90% figure",
+                    }
+                )
+            return json.dumps(
+                {"verdict": "SUPPORTED", "reason": "Quote directly states the claim"}
             )
         return "{}"
 

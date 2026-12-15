@@ -62,3 +62,40 @@ def validate_citations(
             claim.citation_valid = True
             kept.append(claim)
     return kept, dropped
+
+
+REVISE_SYSTEM = """You are the WRITER agent revising claims the CRITIC rejected.
+For each rejected claim you get the critic's reason. Rewrite the claim so it
+says only what its quote actually supports, keeping the same source_id and
+quote. If a claim cannot be fixed from its quote, omit it.
+Reply with ONLY a JSON array of objects:
+[{"text": "...", "source_id": "S1", "quote": "..."}]"""
+
+
+def revise(
+    llm: LLM, question: str, sources: list[Source], rejected: list[Claim]
+) -> list[Claim]:
+    """Rewrite rejected claims per critic feedback; citation validation
+    runs again on the output, so a bad revision cannot slip through."""
+    feedback = "\n\n".join(
+        f"Rejected claim: {c.text}\nCited [{c.source_id}] quote: \"{c.quote}\"\n"
+        f"Critic verdict: {c.verdict} — {c.verdict_reason}"
+        for c in rejected
+    )
+    catalogue = "\n\n".join(f"[{s.id}] {s.title}\n{s.content}" for s in sources)
+    raw = llm.complete(
+        REVISE_SYSTEM,
+        f"Question: {question}\n\nSources:\n{catalogue}\n\n{feedback}",
+    )
+    claims: list[Claim] = []
+    for item in parse_json_list(raw)[: settings.max_claims]:
+        if not isinstance(item, dict):
+            continue
+        claims.append(
+            Claim(
+                text=str(item.get("text", "")).strip(),
+                source_id=str(item.get("source_id", "")).strip(),
+                quote=str(item.get("quote", "")).strip(),
+            )
+        )
+    return [c for c in claims if c.text]

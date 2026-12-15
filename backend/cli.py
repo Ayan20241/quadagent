@@ -1,6 +1,5 @@
 """CLI runner: python cli.py "your question" [--demo]"""
 import argparse
-import json
 import sys
 
 from app.config import settings
@@ -31,11 +30,19 @@ def main() -> int:
 
     for line in result.log:
         print(f"  {line}")
-    print(f"\nReport draft ({result.mode} mode) — {result.question}\n")
+    v = result.verification
+    print(
+        f"\nVerification: {v.claims_checked} claims checked · "
+        f"{v.supported} supported · {v.unsupported} unsupported · "
+        f"{v.contradicted} contradicted · "
+        f"{v.needs_more_evidence} needed more evidence · "
+        f"{v.dropped} dropped · {v.revision_rounds} revision round(s)"
+    )
+    print(f"\nVerified report ({result.mode} mode) — {result.question}\n")
     for claim in result.claims:
         print(f"- {claim.text} [{claim.source_id}]")
     if result.dropped_claims:
-        print("\nDropped by citation validation:")
+        print("\nDropped (disclosed):")
         for claim in result.dropped_claims:
             print(f"- {claim.text}  ({claim.drop_reason})")
     print("\nSources:")

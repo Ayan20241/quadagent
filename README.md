@@ -56,7 +56,7 @@ Results will be published here once Phase 4 completes.
 ## Roadmap
 
 - [x] **Phase 1** — Skeleton pipeline: planner → retriever → writer, forced citations (demo mode works with zero keys; live mode needs GROQ + Tavily keys)
-- [ ] **Phase 2** — Critic agent + revision loop + verification log
+- [x] **Phase 2** — Critic agent + revision loop + verification log
 - [ ] **Phase 3** — Product UI: live agent room, clickable citations, auth, deploy
 - [ ] **Phase 4** — Evaluation harness + benchmark results
 

@@ -17,6 +17,7 @@ class Settings:
         os.getenv("QUADAGENT_MAX_SOURCES_PER_QUESTION", "4")
     )
     max_claims: int = int(os.getenv("QUADAGENT_MAX_CLAIMS", "20"))
+    max_revision_rounds: int = int(os.getenv("QUADAGENT_MAX_REVISION_ROUNDS", "2"))
 
     @property
     def live_ready(self) -> bool:
