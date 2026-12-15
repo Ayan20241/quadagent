@@ -120,6 +120,7 @@ export default function App() {
   const [docWeb, setDocWeb] = useState(true);
   const [docMsg, setDocMsg] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [replayIdx, setReplayIdx] = useState<number | null>(null);
 
   async function attachFile(f: File) {
     if (!/\.(pdf|txt|md)$/i.test(f.name)) {
@@ -148,7 +149,30 @@ export default function App() {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [log]);
+  }, [log, replayIdx]);
+
+  // Verification replay: re-play a finished session's log step by step.
+  useEffect(() => {
+    if (replayIdx === null || !result) return;
+    if (replayIdx >= result.log.length) {
+      const t = setTimeout(() => setReplayIdx(null), 900);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setReplayIdx(replayIdx + 1), 620);
+    return () => clearTimeout(t);
+  }, [replayIdx, result]);
+
+  const replaying = replayIdx !== null && !!result;
+  const shownLog = replaying ? result!.log.slice(0, replayIdx) : log;
+  const replayNode = (() => {
+    if (!replaying || replayIdx === 0) return "";
+    const line = result!.log[Math.min(replayIdx, result!.log.length) - 1] ?? "";
+    if (line.startsWith("Planner")) return "planner";
+    if (line.startsWith("Retriever")) return "retriever";
+    if (line.startsWith("Writer")) return "writer";
+    if (line.startsWith("Critic") || line.includes("✗")) return "critic";
+    return "";
+  })();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -200,6 +224,7 @@ export default function App() {
     setSelected(null);
     setError("");
     setLog([]);
+    setReplayIdx(null);
     setDoneNodes(new Set());
     setActiveNode("planner");
     try {
@@ -612,8 +637,25 @@ export default function App() {
             <div className="mb-3 flex items-center justify-between">
               <p className="mono-label text-muted">
                 Agent room <span className="text-line">/</span>{" "}
-                <span className="text-accent">{phase === "running" ? "session live" : "session complete"}</span>
+                <span className="text-accent">{phase === "running" ? "session live" : replaying ? "replaying verification" : "session complete"}</span>
               </p>
+              {result && phase !== "running" && (
+                replaying ? (
+                  <button
+                    onClick={() => setReplayIdx(null)}
+                    className="rounded-full border border-line px-3.5 py-1.5 font-mono text-[0.65rem] font-bold tracking-wider text-muted transition hover:border-accent hover:text-accent"
+                  >
+                    SKIP REPLAY ⏭
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setReplayIdx(0)}
+                    className="rounded-full border border-accent/60 bg-accent/10 px-3.5 py-1.5 font-mono text-[0.65rem] font-bold tracking-wider text-accent transition hover:bg-accent/20"
+                  >
+                    ▶ REPLAY VERIFICATION
+                  </button>
+                )
+              )}
               {phase === "running" && (
                 <span className="inline-flex items-center gap-1.5 font-mono text-[0.65rem] font-bold tracking-[0.18em] text-bad">
                   <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-bad" /> REC
@@ -627,10 +669,14 @@ export default function App() {
               )}
               <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {AGENTS.map((agent, i) => {
-                  const active = activeNode === agent.node && phase === "running";
-                  const done = doneNodes.has(agent.node);
+                  const active = replaying
+                    ? replayNode === agent.node
+                    : activeNode === agent.node && phase === "running";
+                  const done = replaying
+                    ? shownLog.some((l) => l.toLowerCase().startsWith(agent.node))
+                    : doneNodes.has(agent.node);
                   const rejected = agent.node === "critic"
-                    ? log.filter((l) => l.includes("✗")).length : 0;
+                    ? shownLog.filter((l) => l.includes("✗")).length : 0;
                   return (
                     <div
                       key={agent.node}
@@ -673,11 +719,11 @@ export default function App() {
                 <span className="h-2.5 w-2.5 rounded-full bg-good/70" />
                 <span className="mono-label ml-2 text-muted">verification.log</span>
                 <span className="ml-auto font-mono text-[0.65rem] text-muted/70">
-                  {log.length} lines
+                  {shownLog.length} lines
                 </span>
               </div>
               <div ref={logRef} className="terminal max-h-56 overflow-y-auto px-4 py-3 font-mono text-xs leading-6">
-                {log.map((line, i) => (
+                {shownLog.map((line, i) => (
                   <p key={i} className={
                     line.includes("✗") ? "text-bad" :
                     line.startsWith("Final") ? "font-bold text-accent" :
@@ -687,8 +733,8 @@ export default function App() {
                     <span className="mr-2 text-accent/60">&gt;</span>{line}
                   </p>
                 ))}
-                {phase === "running" && (
-                  <p className="text-accent">&gt; working<span className="cursor-blink">▌</span></p>
+                {(phase === "running" || replaying) && (
+                  <p className="text-accent">&gt; {replaying ? "replaying" : "working"}<span className="cursor-blink">▌</span></p>
                 )}
               </div>
             </div>
