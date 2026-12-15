@@ -145,6 +145,8 @@ export default function App() {
   }
   const [canShare, setCanShare] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
+  const [dlBusy, setDlBusy] = useState("");
+  const [dlMsg, setDlMsg] = useState("");
   const [verifyState, setVerifyState] = useState<
     { statement: string; busy: boolean; result?: VerifyResult; error?: string } | null
   >(null);
@@ -916,6 +918,22 @@ export default function App() {
                     </button>
                   )}
                   <button
+                    disabled={dlBusy === "pdf"}
+                    onClick={async () => {
+                      setDlBusy("pdf"); setDlMsg("");
+                      try {
+                        const { downloadPdf } = await import("./download");
+                        await downloadPdf(result);
+                      } catch {
+                        setDlMsg("PDF download failed — try again, or use Print / PDF.");
+                      }
+                      setDlBusy("");
+                    }}
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent disabled:opacity-60"
+                  >
+                    {dlBusy === "pdf" ? "Preparing PDF…" : "Download PDF"}
+                  </button>
+                  <button
                     onClick={() => window.print()}
                     className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
                   >
@@ -925,6 +943,7 @@ export default function App() {
               </div>
 
               {shareMsg && <p className="no-print mt-3 text-xs text-accent">{shareMsg}</p>}
+              {dlMsg && <p className="no-print mt-3 text-xs text-bad" role="alert">{dlMsg}</p>}
               {result.summary && (
                 <p className="font-display mt-4 border-l-2 border-accent pl-4 text-base leading-7 text-muted italic">
                   {result.summary}
