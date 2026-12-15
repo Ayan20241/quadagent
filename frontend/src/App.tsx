@@ -53,6 +53,50 @@ function AgentIcon({ d, className }: { d: string; className?: string }) {
   );
 }
 
+function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / 1100);
+      setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{shown}{suffix}</>;
+}
+
+function TrustRing({ score }: { score: number }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative h-24 w-24 shrink-0" role="img" aria-label={`Trust score ${score} out of 100`}>
+      <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90">
+        <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(58,79,110,.45)" strokeWidth="7" />
+        <circle
+          cx="42" cy="42" r={r} fill="none"
+          stroke="#5ecdc8" strokeWidth="7" strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - score / 100)}
+          className="ring-anim"
+          style={{ ["--ring-c" as string]: c, filter: "drop-shadow(0 0 6px rgba(94,205,200,.55))" }}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">
+        <div>
+          <p className="font-display text-[1.7rem] leading-none font-bold">
+            <CountUp value={score} />
+          </p>
+          <p className="mono-label mt-1 text-[0.52rem] text-muted">Trust</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [question, setQuestion] = useState("");
   const [demo, setDemo] = useState(false);
@@ -246,6 +290,13 @@ export default function App() {
     (result?.sources ?? []).map((s) => [s.id, s]),
   );
   const v = result?.verification;
+  const trustScore = (() => {
+    if (!result || !v || v.claims_checked === 0) return 0;
+    const survival = v.supported / v.claims_checked;
+    const confs = result.claims.map((c) => c.confidence).filter((c): c is number => !!c);
+    const avgConf = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length / 100 : survival;
+    return Math.round((0.55 * survival + 0.45 * avgConf) * 100);
+  })();
   const landing = phase === "ask" && !result;
 
   return (
@@ -717,32 +768,43 @@ export default function App() {
                 </p>
               )}
 
-              {/* Trust bar */}
-              <div className="mt-6 rounded-2xl border border-line/70 bg-bg/50 p-4">
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                  <span><strong>{v.claims_checked}</strong> <span className="text-muted">checked</span></span>
-                  <span className="text-good"><strong>{v.supported}</strong> supported</span>
-                  <span className="text-warn"><strong>{v.unsupported}</strong> unsupported</span>
-                  <span className="text-bad"><strong>{v.contradicted}</strong> contradicted</span>
-                  <span className="text-muted"><strong className="text-ink">{v.dropped}</strong> dropped</span>
-                  <span className="text-muted">{v.revision_rounds} revision round{v.revision_rounds === 1 ? "" : "s"}</span>
-                  {result.sources.some((s) => s.quality_score) && (
-                    <span className="text-muted">
-                      avg source quality{" "}
-                      <strong className="text-ink">
-                        {Math.round(result.sources.reduce((a, s) => a + (s.quality_score ?? 0), 0) / result.sources.length)}
-                      </strong>
-                    </span>
+              {/* Trust console */}
+              <div className="console-panel mt-6 flex flex-wrap items-center gap-5 rounded-2xl p-5">
+                <TrustRing score={trustScore} />
+                <div className="min-w-56 flex-1">
+                  <p className="mono-label text-muted">Verification readout</p>
+                  <div className="mt-3 grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-6">
+                    {[
+                      [String(v.claims_checked), "checked", "text-ink"],
+                      [String(v.supported), "supported", "text-good"],
+                      [String(v.unsupported), "unsupported", "text-warn"],
+                      [String(v.contradicted), "contradicted", "text-bad"],
+                      [String(v.dropped), "dropped", "text-ink"],
+                      [String(v.revision_rounds), v.revision_rounds === 1 ? "revision" : "revisions", "text-ink"],
+                    ].map(([num, label, cls]) => (
+                      <div key={label}>
+                        <p className={`font-display text-2xl leading-none font-semibold ${cls}`}>{num}</p>
+                        <p className="mono-label mt-1 text-[0.55rem] text-muted">{label}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 flex h-1.5 overflow-hidden rounded-full bg-line/40" role="img"
+                    aria-label={`${v.supported} of ${v.claims_checked} claims supported`}>
+                    <div className="h-full bg-good transition-all duration-700"
+                      style={{ width: `${v.claims_checked ? (v.supported / v.claims_checked) * 100 : 0}%` }} />
+                    <div className="h-full bg-warn transition-all duration-700"
+                      style={{ width: `${v.claims_checked ? (v.unsupported / v.claims_checked) * 100 : 0}%` }} />
+                    <div className="h-full bg-bad transition-all duration-700"
+                      style={{ width: `${v.claims_checked ? (v.contradicted / v.claims_checked) * 100 : 0}%` }} />
+                  </div>
+                  {result.sources.some((src) => src.quality_score) && (
+                    <p className="mt-3 font-mono text-[0.68rem] tracking-wider text-muted">
+                      AVG SOURCE QUALITY{" "}
+                      <span className="font-bold text-accent">
+                        {Math.round(result.sources.reduce((a, src) => a + (src.quality_score ?? 0), 0) / result.sources.length)}/100
+                      </span>
+                    </p>
                   )}
-                </div>
-                <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-line/40" role="img"
-                  aria-label={`${v.supported} of ${v.claims_checked} claims supported`}>
-                  <div className="h-full bg-good transition-all duration-700"
-                    style={{ width: `${v.claims_checked ? (v.supported / v.claims_checked) * 100 : 0}%` }} />
-                  <div className="h-full bg-warn transition-all duration-700"
-                    style={{ width: `${v.claims_checked ? (v.unsupported / v.claims_checked) * 100 : 0}%` }} />
-                  <div className="h-full bg-bad transition-all duration-700"
-                    style={{ width: `${v.claims_checked ? (v.contradicted / v.claims_checked) * 100 : 0}%` }} />
                 </div>
               </div>
 
