@@ -79,3 +79,48 @@ class CachedSearch:
         results = self._inner.search(query, max_results)
         self._cache.set(key, [dict(h) for h in results])
         return results
+
+
+class UpstashCache:
+    """Redis-backed cache via Upstash REST (free tier), env-gated:
+    UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN. JSON values only.
+    Falls back silently to in-memory when unset or unreachable."""
+    def __init__(self, ttl_seconds: float = 3600):
+        self.ttl = int(ttl_seconds)
+        self.url = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
+        self.token = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
+        self.hits = self.misses = 0
+    @property
+    def enabled(self) -> bool:
+        return bool(self.url and self.token)
+    def _cmd(self, *args):
+        import httpx
+        resp = httpx.post(self.url, json=list(args),
+                          headers={"Authorization": f"Bearer {self.token}"}, timeout=5)
+        resp.raise_for_status()
+        return resp.json().get("result")
+    def get_json(self, key: str):
+        if not self.enabled:
+            return None
+        try:
+            import json
+            raw = self._cmd("GET", f"qa:{key}")
+            if raw is None:
+                self.misses += 1; return None
+            self.hits += 1; return json.loads(raw)
+        except Exception:
+            return None
+    def set_json(self, key: str, value) -> None:
+        if not self.enabled:
+            return
+        try:
+            import json
+            self._cmd("SET", f"qa:{key}", json.dumps(value), "EX", self.ttl)
+        except Exception:
+            pass
+    def stats(self) -> dict:
+        total = self.hits + self.misses
+        return {"enabled": self.enabled, "hits": self.hits, "misses": self.misses,
+                "hit_rate": round(self.hits / total, 3) if total else 0.0}
+
+upstash_cache = UpstashCache(ttl_seconds=float(os.getenv("QUADAGENT_CACHE_TTL", "3600")))

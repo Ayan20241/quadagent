@@ -56,7 +56,7 @@ def _percentile(values: list[float], pct: float) -> float:
 
 
 def snapshot() -> dict:
-    from app.cache import research_cache, search_cache
+    from app.cache import research_cache, search_cache, upstash_cache
     from app.ratelimit import demo_limiter, live_limiter
     with _lock:
         lat = list(_latencies)
@@ -75,6 +75,7 @@ def snapshot() -> dict:
             "quota_errors": _quota_errors,
             "research_cache": research_cache.stats(),
             "search_cache": search_cache.stats(),
+            "redis_cache": upstash_cache.stats(),
             "rate_limit_rejected": live_limiter.rejected + demo_limiter.rejected,
             "agent_latency_seconds": {
                 node: {"avg": round(sum(v)/len(v),2) if v else 0,
