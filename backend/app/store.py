@@ -10,6 +10,17 @@ import os
 import secrets
 
 
+class StoreError(RuntimeError):
+    """Supabase REST failure with status + body, for diagnosis."""
+
+
+def _check(resp) -> None:
+    if resp.status_code >= 400:
+        raise StoreError(
+            f"Supabase REST {resp.status_code}: {resp.text[:300]}"
+        )
+
+
 def enabled() -> bool:
     return bool(os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_KEY"))
 
@@ -49,7 +60,7 @@ def save_report(question: str, payload: dict) -> str | None:
             json={"id": report_id, "question": question, "payload": payload},
             headers={"Prefer": "return=minimal"},
         )
-        resp.raise_for_status()
+        _check(resp)
     return report_id
 
 
@@ -58,7 +69,7 @@ def load_report(report_id: str) -> dict | None:
         return None
     with _client() as client:
         resp = client.get("/reports", params={"id": f"eq.{report_id}", "select": "*"})
-        resp.raise_for_status()
+        _check(resp)
         rows = resp.json()
     return rows[0] if rows else None
 
@@ -73,7 +84,7 @@ def add_watch_topic(question: str) -> str | None:
             json={"id": topic_id, "question": question},
             headers={"Prefer": "return=minimal"},
         )
-        resp.raise_for_status()
+        _check(resp)
     return topic_id
 
 
@@ -82,7 +93,7 @@ def list_watch_topics() -> list[dict]:
         return []
     with _client() as client:
         resp = client.get("/watch_topics", params={"select": "*", "order": "created_at.desc"})
-        resp.raise_for_status()
+        _check(resp)
         return resp.json()
 
 
@@ -101,4 +112,4 @@ def update_watch_topic(topic_id: str, last_result: dict) -> None:
             },
             headers={"Prefer": "return=minimal"},
         )
-        resp.raise_for_status()
+        _check(resp)

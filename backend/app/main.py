@@ -294,7 +294,10 @@ def share(req: ShareRequest) -> dict:
 
     if not store.enabled():
         raise HTTPException(503, "Shareable links need Supabase setup (docs/SUPABASE_SETUP.md).")
-    report_id = store.save_report(req.result.question, req.result.model_dump())
+    try:
+        report_id = store.save_report(req.result.question, req.result.model_dump())
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
     return {"id": report_id, "path": f"/r/{report_id}"}
 
 
@@ -302,7 +305,10 @@ def share(req: ShareRequest) -> dict:
 def shared(report_id: str) -> dict:
     from app import store
 
-    row = store.load_report(report_id)
+    try:
+        row = store.load_report(report_id)
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
     if not row:
         raise HTTPException(404, "Report not found (or persistence disabled).")
     return row
@@ -318,14 +324,20 @@ def watch_add(req: WatchRequest) -> dict:
 
     if not store.enabled():
         raise HTTPException(503, "Watch topics need Supabase setup (docs/SUPABASE_SETUP.md).")
-    return {"id": store.add_watch_topic(req.question)}
+    try:
+        return {"id": store.add_watch_topic(req.question)}
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
 
 
 @app.get("/watch")
 def watch_list() -> dict:
     from app import store
 
-    return {"topics": store.list_watch_topics()}
+    try:
+        return {"topics": store.list_watch_topics()}
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
 
 
 @app.post("/watch/{topic_id}/check")
