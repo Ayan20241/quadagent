@@ -95,6 +95,8 @@ User question
 
 **Key UI idea:** a live "agent room" view — watch planner → retriever → writer → critic work in real time, see claims get accepted/rejected with reasons. This demo moment is what makes the project memorable in interviews and on LinkedIn.
 
+**Design language (Maalik's direction, 2026-12-15): minimal like Locora** — warm off-white canvas (#FAF8F5), deep green primary (#1E3F35), soft green surfaces (#EAF1ED), hairline borders (#E7E3DB), ink text (#1E2320), Fraunces serif for headings + Plus Jakarta Sans for body. Light, editorial, calm — not a dark dev-tool dashboard.
+
 ---
 
 ## 4. Data Model (core tables)
