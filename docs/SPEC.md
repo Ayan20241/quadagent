@@ -95,7 +95,17 @@ User question
 
 **Key UI idea:** a live "agent room" view — watch planner → retriever → writer → critic work in real time, see claims get accepted/rejected with reasons. This demo moment is what makes the project memorable in interviews and on LinkedIn.
 
-**Design language (Maalik's direction, 2026-12-15): minimal like Locora** — warm off-white canvas (#FAF8F5), deep green primary (#1E3F35), soft green surfaces (#EAF1ED), hairline borders (#E7E3DB), ink text (#1E2320), Fraunces serif for headings + Plus Jakarta Sans for body. Light, editorial, calm — not a dark dev-tool dashboard.
+**Design language (Maalik's direction, 2026-12-15): minimal like Locora, elegant colour scheme** — light, editorial, calm; not a dark dev-tool dashboard. Fraunces serif for headings + Plus Jakarta Sans for body.
+
+| Role | Colour |
+|---|---|
+| Canvas | Warm ivory `#FAF8F5` |
+| Primary | Deep forest green `#1E3F35` |
+| Accent (sparing) | Muted brass `#B08D57` — citation chips, trust bar, active states |
+| Soft surface | Sage tint `#EAF1ED` |
+| Hairline borders | `#E7E3DB` |
+| Ink / muted text | `#1E2320` / `#5F635D` |
+| Verdicts | Supported `#2E7D5B` · Needs evidence `#B7791F` · Dropped `#A4443C` (all muted) |
 
 ---
 
