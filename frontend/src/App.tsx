@@ -439,7 +439,7 @@ export default function App() {
               <button
                 onClick={() => run(question)}
                 disabled={phase === "running"}
-                className="shrink-0 rounded-xl bg-accent px-6 py-3 text-sm font-extrabold tracking-wide text-bg transition hover:brightness-110 disabled:opacity-50"
+                className="shrink-0 rounded-xl bg-accent px-4 py-3 text-sm font-extrabold tracking-wide whitespace-nowrap text-bg transition hover:brightness-110 disabled:opacity-50 sm:px-6"
               >
                 {phase === "running" ? "Agents running…" : "Run agents →"}
               </button>
@@ -495,7 +495,7 @@ export default function App() {
               {(docText || docUrl) && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-accent">attached</span>}
             </button>
             {docOpen && (
-              <div className="glass rise mt-3 space-y-3 rounded-3xl p-5 text-left">
+              <div className="console-panel rise mt-3 space-y-3 rounded-3xl p-5 text-left">
                 <div
                   onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                   onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) void attachFile(f); }}
@@ -573,8 +573,8 @@ export default function App() {
 
         {verifyState && (
           <section className="rise mx-auto mt-10 max-w-3xl">
-            <div className="glass rounded-[2rem] p-6 sm:p-8">
-              <p className="text-xs font-bold tracking-[0.18em] text-accent">CLAIM VERIFICATION</p>
+            <div className="console-panel rounded-[2rem] p-6 sm:p-8">
+              <p className="mono-label text-accent">Claim verification · single case</p>
               <p className="font-display mt-3 text-2xl leading-snug font-semibold">
                 “{verifyState.statement}”
               </p>
@@ -744,10 +744,10 @@ export default function App() {
         {/* Report */}
         {result && v && (
           <section className="rise mx-auto mt-8 max-w-3xl">
-            <article className="glass rounded-[2rem] p-6 sm:p-8">
+            <article className="console-panel rounded-[2rem] p-6 sm:p-8">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-bold tracking-[0.18em] text-accent">VERIFIED REPORT</p>
+                  <p className="mono-label text-accent">Verified report · case closed</p>
                   <h2 className="font-display mt-2 text-2xl leading-snug font-semibold sm:text-3xl">
                     {result.question}
                   </h2>
@@ -1230,7 +1230,7 @@ export default function App() {
         {/* History */}
         {history.length > 0 && phase !== "running" && (
           <section className="mx-auto mt-14 max-w-3xl">
-            <h2 className="text-sm font-bold text-muted">Past research</h2>
+            <h2 className="mono-label text-muted">Past sessions</h2>
             <div className="mt-3 space-y-2">
               {history.map((item, i) => (
                 <button
@@ -1243,7 +1243,7 @@ export default function App() {
                     setPhase("done");
                     setSelected(null);
                   }}
-                  className="glass flex w-full items-center justify-between rounded-2xl px-5 py-3.5 text-left text-sm transition hover:border-accent/60"
+                  className="console-panel flex w-full items-center justify-between rounded-2xl px-5 py-3.5 text-left text-sm transition hover:-translate-y-0.5"
                 >
                   <span className="min-w-0 truncate">{item.question}</span>
                   <span className="ml-4 shrink-0 text-xs text-muted">
