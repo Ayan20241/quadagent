@@ -67,9 +67,16 @@ QuadAgent is measured, not vibes. A 50-question benchmark compares the full pipe
 - **Factual accuracy** vs ground truth
 - **Cost + latency** per report
 
-Live partial results: https://quadagent.vercel.app/benchmark
-(resumable harness, checkpointed per question, paced for free-tier
-quotas — partial numbers are labelled partial, never dressed up).
+| System | Unsupported claims (published) | Rate |
+|---|---|---|
+| Single-model baseline (citation, no verification) | 17 / 42 | **40.5%** |
+| QuadAgent (adversarial critic pipeline) | 2 / 32 | **6.2%** |
+
+**Partial: 5 of 50 questions** (2026-12-16, stopped at free-tier daily
+quota; resumable harness, checkpointed per question). Live results:
+https://quadagent.vercel.app/benchmark — partial numbers are labelled
+partial, never dressed up. Ablation arms (`no-critic`, `single-judge`,
+`panel`) are built into the harness; ablation runs pending quota.
 
 ## Features
 
