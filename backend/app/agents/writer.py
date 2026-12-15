@@ -1,0 +1,64 @@
+"""Writer agent: sources -> claims, each forced to cite a source ID with a
+verbatim quote. Citation validity is checked in code, not by an LLM:
+the source must exist and the quote must appear in its text."""
+import re
+
+from app.config import settings
+from app.llm import LLM, parse_json_list
+from app.models import Claim, Source
+
+SYSTEM = """You are the WRITER agent in a research system.
+You are given numbered sources. Write factual claims that answer the question.
+Rules:
+- Every claim must cite exactly one source_id from the list.
+- Every claim must include a "quote": the exact supporting passage copied
+  word-for-word from that source.
+- Never invent facts or quotes. If the sources don't cover something, omit it.
+Reply with ONLY a JSON array of objects:
+[{"text": "...", "source_id": "S1", "quote": "..."}]"""
+
+
+def _normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def write(llm: LLM, question: str, sources: list[Source]) -> list[Claim]:
+    catalogue = "\n\n".join(
+        f"[{s.id}] {s.title}\n{s.content}" for s in sources
+    )
+    raw = llm.complete(SYSTEM, f"Question: {question}\n\nSources:\n{catalogue}")
+    claims: list[Claim] = []
+    for item in parse_json_list(raw)[: settings.max_claims]:
+        if not isinstance(item, dict):
+            continue
+        claims.append(
+            Claim(
+                text=str(item.get("text", "")).strip(),
+                source_id=str(item.get("source_id", "")).strip(),
+                quote=str(item.get("quote", "")).strip(),
+            )
+        )
+    return [c for c in claims if c.text]
+
+
+def validate_citations(
+    claims: list[Claim], sources: list[Source]
+) -> tuple[list[Claim], list[Claim]]:
+    """Split claims into (kept, dropped). A claim survives only if its
+    source exists and its quote is verbatim in that source."""
+    by_id = {s.id: s for s in sources}
+    kept, dropped = [], []
+    for claim in claims:
+        source = by_id.get(claim.source_id)
+        if source is None:
+            claim.drop_reason = f"Cited source {claim.source_id!r} does not exist"
+            dropped.append(claim)
+        elif not claim.quote or _normalize(claim.quote) not in _normalize(
+            source.content
+        ):
+            claim.drop_reason = "Quote not found verbatim in cited source"
+            dropped.append(claim)
+        else:
+            claim.citation_valid = True
+            kept.append(claim)
+    return kept, dropped

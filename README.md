@@ -1,8 +1,8 @@
-# Veritas — Self-Verifying Research Analyst
+# QuadAgent — Self-Verifying Research Analyst
 
 A multi-agent research system where **every factual claim must cite a retrieved source — and survive an adversarial critic agent that tries to disprove it** before the report is published.
 
-> AI chatbots answer fluently but hallucinate facts and invent citations. Citation is not verification: a model can cite a real source for a claim the source never made. Veritas closes that gap with adversarial verification built into the pipeline.
+> AI chatbots answer fluently but hallucinate facts and invent citations. Citation is not verification: a model can cite a real source for a claim the source never made. QuadAgent closes that gap with adversarial verification built into the pipeline.
 
 ## How it works
 
@@ -44,7 +44,7 @@ User question
 
 ## Evaluation
 
-Veritas is measured, not vibes. A 50-question benchmark compares the full pipeline against a single-model baseline on:
+QuadAgent is measured, not vibes. A 50-question benchmark compares the full pipeline against a single-model baseline on:
 
 - **Unsupported claim rate** (headline metric)
 - **Citation precision** — % of quotes verbatim in the cited source
@@ -55,7 +55,7 @@ Results will be published here once Phase 4 completes.
 
 ## Roadmap
 
-- [ ] **Phase 1** — Skeleton pipeline: planner → retriever → writer, forced citations
+- [x] **Phase 1** — Skeleton pipeline: planner → retriever → writer, forced citations (demo mode works with zero keys; live mode needs GROQ + Tavily keys)
 - [ ] **Phase 2** — Critic agent + revision loop + verification log
 - [ ] **Phase 3** — Product UI: live agent room, clickable citations, auth, deploy
 - [ ] **Phase 4** — Evaluation harness + benchmark results
@@ -65,3 +65,22 @@ Full spec: [docs/SPEC.md](docs/SPEC.md)
 ## License
 
 MIT
+
+## Running locally (Phase 1)
+
+```bash
+cd backend
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# Demo mode — no API keys needed
+.venv/bin/python cli.py "What is the current market share of UPI in India?" --demo
+
+# Live mode — copy .env.example to .env, add GROQ_API_KEY and TAVILY_API_KEY
+.venv/bin/python cli.py "your research question"
+
+# API server
+.venv/bin/uvicorn app.main:app --reload   # POST /research {"question": "..."}
+
+# Tests
+.venv/bin/python -m pytest tests/ -q
+```

@@ -1,6 +1,6 @@
 # Self-Verifying Research Analyst — Project Spec
 
-**Working name:** Veritas (rename freely)
+**Name:** QuadAgent
 **Owner:** Ayan Ansari
 **One-liner:** A multi-agent research system where every factual claim in the final report must cite a retrieved source — and survive an adversarial critic agent that tries to disprove it.
 
@@ -88,6 +88,9 @@ User question
 | Search | **Tavily** or Serper API | Built for LLM retrieval; free tiers exist |
 | Database | **Supabase (Postgres + pgvector)** | You know it; vectors + relational in one place |
 | Queue/cache | Redis (Upstash free tier) | Long-running research jobs, search-result caching |
+
+**Frontend palette (locked 2026-12-15):** Charcoal-navy `#10141C` background, navy `#1A2240` cards, slate `#3A4F6E` borders, bright teal `#5ECDC8` accent, white text. Dark, minimal, two-colour discipline (dark base + teal accent).
+
 | Frontend | **React + TypeScript + Tailwind** | Your stack; live agent-activity feed via WebSocket/SSE |
 | Auth | Google OAuth + JWT | Same pattern as Locora/DevDock |
 | Deploy | Vercel (frontend) + Render free tier (backend) + Docker — zero-cost constraint: all services on free tiers | Free/cheap, production-shaped |
@@ -129,7 +132,7 @@ Most student AI projects can't answer "how do you know it works?" You will.
 
 **Two systems compared on the same questions:**
 1. **Baseline:** single LLM call, "research this and cite sources"
-2. **Veritas:** full multi-agent pipeline
+2. **QuadAgent:** full multi-agent pipeline
 
 **Metrics:**
 - **Unsupported claim rate** — % of factual claims not supported by their cited source (judged by entailment check + spot human review). *This is your headline number.*
@@ -161,7 +164,7 @@ Run the eval as a script (`eval/run_benchmark.py`) that outputs a results table 
 - Deploy live
 
 **Phase 4 — Evaluation (Week 4)**
-- 50-question benchmark, baseline vs Veritas, results table in README
+- 50-question benchmark, baseline vs QuadAgent, results table in README
 - Counter-evidence search in the critic
 - Polish: README with architecture diagram, demo video/GIF, LinkedIn post
 
@@ -181,7 +184,7 @@ Run the eval as a script (`eval/run_benchmark.py`) that outputs a results table 
 
 ## 8. Resume Bullets This Earns You
 
-- Built Veritas, a multi-agent research system (planner/retriever/writer/critic) where every claim must cite a retrieved source and survive adversarial verification before publication.
+- Built QuadAgent, a multi-agent research system (planner/retriever/writer/critic) where every claim must cite a retrieved source and survive adversarial verification before publication.
 - Reduced unsupported claims from X% to Y% vs a single-model baseline on a 50-question benchmark; citation precision Z%.
 - Orchestrated agent loops with LangGraph + FastAPI; live agent-activity UI in React/TypeScript; deployed with per-run cost/latency tracing.
 
