@@ -12,6 +12,10 @@ Usage (resumable — checkpoint after every question):
   python eval/run_benchmark.py --chunk 5     # next 5 unfinished questions
   python eval/run_benchmark.py --demo        # offline smoke test
   python eval/run_benchmark.py --reset       # discard checkpoint
+  python eval/run_benchmark.py --ablation panel        # 3-model critic panel
+  python eval/run_benchmark.py --ablation single-judge # one critic model (default, matches first 3 rows)
+  python eval/run_benchmark.py --ablation no-critic    # citation check only, no critic
+Ablations checkpoint to eval/checkpoint-<ablation>.json so arms never mix.
 
 Quota pacing: ~15-25 Tavily searches + ~10 LLM calls per question with
 QUADAGENT_MAX_SOURCES_PER_QUESTION=3 and counter-evidence judging only.
@@ -30,6 +34,7 @@ from app.config import settings  # noqa: E402
 from app.graph import run_research  # noqa: E402
 from app.llm import FakeLLM, GroqLLM  # noqa: E402
 from app.search import FakeSearch, TavilySearch  # noqa: E402
+from app.semantic import rank_sources  # noqa: E402
 
 
 def measure_claims(llm, search, claims, sources) -> dict:
@@ -48,10 +53,12 @@ def measure_claims(llm, search, claims, sources) -> dict:
     }
 
 
-def run_one(question: str, llm, fast, search) -> dict:
+def run_one(question: str, llm, fast, search, ablation: str = "single-judge", panel=None) -> dict:
     # Shared retrieval so both systems see identical sources.
     subs = planner.plan(fast, question)
-    sources = retriever.retrieve(search, subs)
+    sources = rank_sources(retriever.retrieve(search, subs), [question] + subs)
+    for i, src in enumerate(sources):
+        src.id = f"S{i + 1}"
 
     # A) Baseline: write once, publish everything.
     t0 = time.time()
@@ -59,9 +66,23 @@ def run_one(question: str, llm, fast, search) -> dict:
     baseline = measure_claims(fast, search, baseline_claims, sources)
     baseline["seconds"] = round(time.time() - t0, 1)
 
-    # B) QuadAgent: full pipeline (its own retrieval, as in production).
+    # B) QuadAgent arm, per ablation:
+    #   no-critic    -> writer + citation validation only (critic removed)
+    #   single-judge -> full pipeline, one critic model
+    #   panel        -> full pipeline, 3-model critic panel (production)
     t0 = time.time()
-    result = run_research(question, llm, search, mode="live", fast_llm=fast)
+    if ablation == "no-critic":
+        drafted = writer.write(llm, question, sources)
+        kept, dropped_nc = writer.validate_citations(drafted, sources)
+        quad = measure_claims(fast, search, kept, sources)
+        quad["seconds"] = round(time.time() - t0, 1)
+        quad["drafted"] = len(drafted)
+        quad["caught_by_critic"] = 0
+        quad["dropped"] = len(dropped_nc)
+        return {"question": question, "baseline": baseline, "quadagent": quad,
+                "ablation": ablation}
+    result = run_research(question, llm, search, mode="live", fast_llm=fast,
+                          panel_llms=panel if ablation == "panel" else None)
     quad = measure_claims(fast, search, result.claims, result.sources)
     quad["seconds"] = round(time.time() - t0, 1)
     quad["drafted"] = result.verification.claims_checked
@@ -70,7 +91,8 @@ def run_one(question: str, llm, fast, search) -> dict:
     )
     quad["dropped"] = result.verification.dropped
 
-    return {"question": question, "baseline": baseline, "quadagent": quad}
+    return {"question": question, "baseline": baseline, "quadagent": quad,
+            "ablation": ablation}
 
 
 def aggregate(rows: list[dict], key: str) -> dict:
@@ -106,6 +128,9 @@ def main() -> int:
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--reset", action="store_true",
                         help="discard checkpoint and start over")
+    parser.add_argument("--ablation", default="single-judge",
+                        choices=["no-critic", "single-judge", "panel"],
+                        help="QuadAgent-arm configuration under test")
     args = parser.parse_args()
 
     questions = json.loads((Path(__file__).parent / "questions.json").read_text())
@@ -122,8 +147,14 @@ def main() -> int:
         fast = GroqLLM(settings.groq_api_key, settings.fast_model)
         search = TavilySearch(settings.tavily_api_key)
         mode = "live"
+    panel = None
+    if args.ablation == "panel" and mode == "live":
+        panel = [GroqLLM(settings.groq_api_key, m)
+                 for m in settings.panel_models]
 
-    checkpoint_path = Path(__file__).parent / "checkpoint.json"
+    checkpoint_name = ("checkpoint.json" if args.ablation == "single-judge"
+                       else f"checkpoint-{args.ablation}.json")
+    checkpoint_path = Path(__file__).parent / checkpoint_name
     checkpoint = {} if args.reset or mode == "demo" else load_checkpoint(checkpoint_path)
     done = checkpoint.get("rows", {})
     todo = [q for q in questions if q not in done][: args.chunk]
@@ -133,7 +164,7 @@ def main() -> int:
     for question in todo:
         print(f"[{len(done) + 1}/{total}] {question}", flush=True)
         try:
-            row = run_one(question, llm, fast, search)
+            row = run_one(question, llm, fast, search, args.ablation, panel)
         except Exception as exc:
             print(f"    stopped (quota?): {exc}", flush=True)
             break
@@ -154,6 +185,7 @@ def main() -> int:
         "total_questions": total,
         "completed_questions": len(rows),
         "partial": len(rows) < total,
+        "ablation": args.ablation,
         "baseline": aggregate(rows, "baseline"),
         "quadagent": aggregate(rows, "quadagent"),
         "rows": rows,
@@ -162,8 +194,9 @@ def main() -> int:
     out.write_text(json.dumps(summary, indent=2))
     # Public copy the frontend benchmark page renders.
     public = Path(__file__).parent.parent / "frontend" / "public" / "benchmark.json"
-    public.parent.mkdir(parents=True, exist_ok=True)
-    public.write_text(json.dumps(summary, indent=2))
+    if args.ablation == "single-judge" and mode == "live":
+        public.parent.mkdir(parents=True, exist_ok=True)
+        public.write_text(json.dumps(summary, indent=2))
     print("\n=== Summary ===")
     print(json.dumps({k: summary[k] for k in
                       ("mode", "completed_questions", "total_questions",
