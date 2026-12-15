@@ -117,7 +117,7 @@ export default function App() {
     verifyClaim(claim, false)
       .then((result) => setVerifyState({ statement: claim, busy: false, result }))
       .catch(() =>
-        setVerifyState({ statement: claim, busy: false, error: "Verification failed — backend unreachable or quota reached. Try Demo mode research instead." }),
+        setVerifyState({ statement: claim, busy: false, error: "Verification failed — backend unreachable or quota reached. Try Sample data mode instead." }),
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -245,14 +245,14 @@ export default function App() {
             <a href="#how" className="hidden text-sm text-muted transition hover:text-ink sm:block">How it works</a>
             <a href="#why" className="hidden text-sm text-muted transition hover:text-ink sm:block">Why verify</a>
             <a href="/benchmark" className="hidden text-sm text-muted transition hover:text-ink sm:block">Benchmark</a>
-            <label className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
+            <label title="Try the full pipeline on built-in sample data — instant, no API quota used. Off = live web research." className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
               <input
                 type="checkbox"
                 checked={demo}
                 onChange={(e) => setDemo(e.target.checked)}
                 className="accent-[#5ecdc8]"
               />
-              Demo mode
+              Sample data
             </label>
           </div>
         </header>
