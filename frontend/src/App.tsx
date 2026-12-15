@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ThemeToggle } from "./theme";
 import {
   followUp,
   loadSharedReport,
@@ -370,12 +371,13 @@ export default function App() {
             <a href="#how" className="mono-label hidden text-muted transition hover:text-accent sm:block">How it works</a>
             <a href="#why" className="mono-label hidden text-muted transition hover:text-accent sm:block">Why verify</a>
             <a href="/benchmark" className="mono-label hidden text-muted transition hover:text-accent sm:block">Benchmark</a>
+            <ThemeToggle />
             <label title="Try the full pipeline on built-in sample data — instant, no API quota used. Off = live web research." className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent">
               <input
                 type="checkbox"
                 checked={demo}
                 onChange={(e) => setDemo(e.target.checked)}
-                className="accent-[#5ecdc8]"
+                className="accent-(--color-accent)"
               />
               Sample data
             </label>
@@ -545,7 +547,7 @@ export default function App() {
                     />
                   </label>
                   <label className="flex cursor-pointer items-center gap-2">
-                    <input type="checkbox" checked={docWeb} onChange={(e) => setDocWeb(e.target.checked)} className="accent-[#5ecdc8]" />
+                    <input type="checkbox" checked={docWeb} onChange={(e) => setDocWeb(e.target.checked)} className="accent-(--color-accent)" />
                     Also search the web
                   </label>
                   {(docText || docUrl) && (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ThemeToggle } from "./theme";
 
 interface Agg {
   questions: number;
@@ -43,7 +44,10 @@ export default function Benchmark() {
           <a href="/" className="text-lg font-extrabold tracking-tight">
             Quad<span className="text-accent">Agent</span>
           </a>
-          <a href="/" className="text-sm text-muted transition hover:text-ink">← Back to research</a>
+          <div className="flex items-center gap-4">
+            <ThemeToggle />
+            <a href="/" className="text-sm text-muted transition hover:text-ink">← Back to research</a>
+          </div>
         </header>
 
         <p className="mt-8 text-xs font-bold tracking-[0.22em] text-accent">PUBLIC BENCHMARK</p>
