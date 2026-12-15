@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "./theme";
+import AuthPanel, { useSession } from "./AuthPanel";
 import {
   followUp,
   loadSharedReport,
@@ -143,6 +144,8 @@ export default function App() {
     }
   }
   const [canShare, setCanShare] = useState(false);
+  const { session, setSession } = useSession();
+  const [sharePublic, setSharePublic] = useState(true);
   const [shareMsg, setShareMsg] = useState("");
   const [dlBusy, setDlBusy] = useState("");
   const [dlMsg, setDlMsg] = useState("");
@@ -520,6 +523,8 @@ export default function App() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1 rounded-full border border-line/70 bg-bg/40 p-1">
+            <AuthPanel session={session} setSession={setSession} />
+            <span className="h-5 w-px bg-line/70" aria-hidden />
             <ThemeToggle className="flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold text-muted transition hover:bg-accent/12 hover:text-accent" />
             <span className="h-5 w-px bg-line/70" aria-hidden />
             <label
@@ -931,7 +936,7 @@ export default function App() {
                     <button
                       onClick={async () => {
                         try {
-                          const url = await shareReport(result);
+                          const url = await shareReport(result, sharePublic, session?.access_token);
                           await navigator.clipboard.writeText(url);
                           setShareMsg("Link copied: " + url);
                         } catch {
@@ -942,6 +947,12 @@ export default function App() {
                     >
                       Share link
                     </button>
+                  )}
+                  {canShare && session && (
+                    <label className="flex items-center gap-1.5 text-xs text-muted" title="Public links open for anyone; private reports stay in My reports">
+                      <input type="checkbox" checked={sharePublic} onChange={(e) => setSharePublic(e.target.checked)} className="h-3.5 w-3.5 accent-(--color-accent)" />
+                      Public link
+                    </label>
                   )}
                   <div ref={dlRef} className="relative">
                     <button

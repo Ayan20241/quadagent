@@ -50,18 +50,46 @@ def _client():
     )
 
 
-def save_report(question: str, payload: dict) -> str | None:
+def save_report(question: str, payload: dict, user_id: str | None = None,
+                is_public: bool = True) -> str | None:
     if not enabled():
         return None
     report_id = secrets.token_urlsafe(9)
+    row = {"id": report_id, "question": question, "payload": payload}
+    if user_id:
+        row.update(user_id=user_id, is_public=is_public)
     with _client() as client:
-        resp = client.post(
-            "/reports",
-            json={"id": report_id, "question": question, "payload": payload},
-            headers={"Prefer": "return=minimal"},
-        )
+        resp = client.post("/reports", json=row, headers={"Prefer": "return=minimal"})
+        if resp.status_code >= 400 and user_id:
+            # user_id/is_public columns not migrated yet: degrade gracefully
+            resp = client.post("/reports", json={k: row[k] for k in ("id","question","payload")},
+                               headers={"Prefer": "return=minimal"})
         _check(resp)
     return report_id
+
+def list_user_reports(user_id: str) -> list[dict]:
+    if not enabled():
+        return []
+    with _client() as client:
+        resp = client.get("/reports", params={"user_id": f"eq.{user_id}",
+            "select": "id,question,created_at,is_public", "order": "created_at.desc"})
+        if resp.status_code >= 400:
+            return []  # columns not migrated yet
+        return resp.json()
+
+def verify_user(access_token: str) -> dict | None:
+    """Validate a Supabase Auth access token server-side."""
+    if not enabled() or not access_token:
+        return None
+    import httpx
+    base = os.environ["SUPABASE_URL"].rstrip("/")
+    headers = auth_headers(os.environ["SUPABASE_KEY"])
+    headers["Authorization"] = f"Bearer {access_token}"
+    try:
+        resp = httpx.get(f"{base}/auth/v1/user", headers=headers, timeout=10)
+        return resp.json() if resp.status_code == 200 else None
+    except Exception:
+        return None
 
 
 def load_report(report_id: str) -> dict | None:

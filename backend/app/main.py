@@ -286,16 +286,20 @@ def public_verify(
 
 class ShareRequest(BaseModel):
     result: ResearchResult
+    is_public: bool = True
 
 
 @app.post("/share")
-def share(req: ShareRequest) -> dict:
+def share(req: ShareRequest, request: Request) -> dict:
     from app import store
 
     if not store.enabled():
         raise HTTPException(503, "Shareable links need Supabase setup (docs/SUPABASE_SETUP.md).")
     try:
-        report_id = store.save_report(req.result.question, req.result.model_dump())
+        token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+        user = store.verify_user(token) if token else None
+        report_id = store.save_report(req.result.question, req.result.model_dump(),
+                                      user_id=(user or {}).get("id"), is_public=req.is_public)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
     return {"id": report_id, "path": f"/r/{report_id}"}
@@ -309,9 +313,20 @@ def shared(report_id: str) -> dict:
         row = store.load_report(report_id)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
-    if not row:
-        raise HTTPException(404, "Report not found (or persistence disabled).")
+    if not row or row.get("is_public") is False:
+        raise HTTPException(404, "Report not found (or private).")
     return row
+
+
+@app.get("/my-reports")
+def my_reports(request: Request) -> dict:
+    from app import store
+    token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    user = store.verify_user(token)
+    if not user:
+        raise HTTPException(401, "Sign in required.")
+    return {"user": {"id": user.get("id"), "email": user.get("email")},
+            "reports": store.list_user_reports(user["id"])}
 
 
 class WatchRequest(BaseModel):
