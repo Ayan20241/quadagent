@@ -1,21 +1,22 @@
 {
   "mode": "live",
   "total_questions": 50,
-  "completed_questions": 3,
+  "completed_questions": 5,
   "partial": true,
+  "ablation": "single-judge",
   "baseline": {
-    "questions": 3,
-    "claims": 24,
-    "unsupported": 13,
-    "unsupported_rate": 0.542,
-    "avg_seconds": 27.5
+    "questions": 5,
+    "claims": 42,
+    "unsupported": 17,
+    "unsupported_rate": 0.405,
+    "avg_seconds": 43.9
   },
   "quadagent": {
-    "questions": 3,
-    "claims": 18,
-    "unsupported": 1,
-    "unsupported_rate": 0.056,
-    "avg_seconds": 60.5
+    "questions": 5,
+    "claims": 32,
+    "unsupported": 2,
+    "unsupported_rate": 0.062,
+    "avg_seconds": 102.4
   },
   "rows": [
     {
@@ -83,6 +84,52 @@
         "caught_by_critic": 0,
         "dropped": 1
       }
+    },
+    {
+      "question": "When was the first iPhone released and what did it cost?",
+      "baseline": {
+        "claims": 8,
+        "supported": 6,
+        "unsupported": 2,
+        "unsupported_rate": 0.25,
+        "citation_failures": 0,
+        "seconds": 59.0
+      },
+      "quadagent": {
+        "claims": 7,
+        "supported": 7,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 129.4,
+        "drafted": 8,
+        "caught_by_critic": 1,
+        "dropped": 0
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "How tall is the Burj Khalifa?",
+      "baseline": {
+        "claims": 10,
+        "supported": 8,
+        "unsupported": 2,
+        "unsupported_rate": 0.2,
+        "citation_failures": 1,
+        "seconds": 78.1
+      },
+      "quadagent": {
+        "claims": 7,
+        "supported": 6,
+        "unsupported": 1,
+        "unsupported_rate": 0.143,
+        "citation_failures": 0,
+        "seconds": 201.4,
+        "drafted": 11,
+        "caught_by_critic": 4,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
     }
   ]
 }
