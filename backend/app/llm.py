@@ -9,34 +9,46 @@ class LLM(Protocol):
 
 
 class GroqLLM:
+    """GROQ with a model fallback chain. Free tier caps each model
+    separately (e.g. 100 requests/day), so a daily-cap 429 on one model
+    falls through to the next instead of failing the whole run.
+    Per-minute (TPM) limits retry with backoff on the same model."""
+
+    FALLBACKS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+
     def __init__(self, api_key: str, model: str):
         from groq import Groq
 
         self._client = Groq(api_key=api_key)
-        self._model = model
+        self._models = [model] + [m for m in self.FALLBACKS if m != model]
 
     def complete(self, system: str, user: str) -> str:
         import time
 
         from groq import RateLimitError
 
-        for attempt, delay in enumerate([0, 3, 8, 20]):
-            if delay:
-                time.sleep(delay)
-            try:
-                resp = self._client.chat.completions.create(
-                    model=self._model,
-                    messages=[
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": user},
-                    ],
-                    temperature=0.2,
-                )
-                return resp.choices[0].message.content or ""
-            except RateLimitError:
-                if attempt == 3:
-                    raise
-        return ""
+        last_error: Exception | None = None
+        for model in self._models:
+            for attempt, delay in enumerate([0, 3, 8]):
+                if delay:
+                    time.sleep(delay)
+                try:
+                    resp = self._client.chat.completions.create(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": system},
+                            {"role": "user", "content": user},
+                        ],
+                        temperature=0.2,
+                    )
+                    return resp.choices[0].message.content or ""
+                except RateLimitError as exc:
+                    last_error = exc
+                    if "per day" in str(exc) or "RPD" in str(exc):
+                        break  # daily cap: next model, no point waiting
+                    if attempt == 2:
+                        break
+        raise last_error  # type: ignore[misc]
 
 
 class FakeLLM:

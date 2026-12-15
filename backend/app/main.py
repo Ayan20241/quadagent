@@ -72,6 +72,11 @@ def research_stream(req: ResearchRequest) -> StreamingResponse:
                     payload = event
                 yield f"data: {json.dumps(payload)}\n\n"
         except Exception as exc:  # surface failures to the UI, never hang
-            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+            msg = str(exc)
+            if "rate_limit" in msg or "429" in msg:
+                msg = ("Daily free-tier AI quota reached. Live research "
+                       "resumes after the quota resets — Demo mode works "
+                       "anytime.")
+            yield f"data: {json.dumps({'type': 'error', 'message': msg})}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream")
