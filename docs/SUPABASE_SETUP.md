@@ -32,7 +32,16 @@ create table if not exists watch_topics (
 -- (held server-side on Render) can read/write. Browsers never see it.
 alter table reports enable row level security;
 alter table watch_topics enable row level security;
+
+-- REQUIRED on new Supabase projects: the secret key acts as the
+-- service_role, which needs explicit table privileges (without these
+-- grants every request fails 403 / 42501 "permission denied").
+grant select, insert, update, delete on public.reports to service_role;
+grant select, insert, update, delete on public.watch_topics to service_role;
 ```
+
+> Already created the tables without the grants? Just run the two
+> `grant ...` lines above in the SQL Editor — no redeploy needed.
 
 ## 3. Copy the two values
 Left sidebar → **Settings → API**:
