@@ -18,3 +18,5 @@ dist/
 !.env.example
 
 *.tsbuildinfo
+
+eval/results.json
