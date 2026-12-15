@@ -15,6 +15,69 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* Surface variables — dark (brand default) */
+:root {
+  color-scheme: dark;
+  --body-bg:
+    radial-gradient(900px 520px at 50% -180px, rgba(94, 205, 200, 0.14), transparent 65%),
+    linear-gradient(180deg, #0b0f16 0%, #10141c 420px, #0d1119 100%);
+  --glow-1: rgba(94, 205, 200, 0.16);
+  --glow-2: rgba(58, 79, 110, 0.35);
+  --glow-3: rgba(94, 205, 200, 0.07);
+  --grid-line: rgba(159, 176, 201, 0.045);
+  --glass-bg: linear-gradient(160deg, rgba(26, 34, 64, 0.92), rgba(26, 34, 64, 0.55));
+  --glass-border: rgba(58, 79, 110, 0.75);
+  --panel-bg: linear-gradient(165deg, rgba(26, 34, 64, 0.72), rgba(11, 15, 22, 0.88));
+  --panel-border: rgba(58, 79, 110, 0.85);
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -30px rgba(0, 0, 0, 0.85);
+  --corner: rgba(94, 205, 200, 0.65);
+  --term-bg: #05080d;
+  --term-scan: rgba(255, 255, 255, 0.016);
+  --grad-text: linear-gradient(100deg, #ffffff 20%, #5ecdc8 55%, #9fb0c9 90%);
+  --selection: rgba(94, 205, 200, 0.35);
+  --autofill-bg: #1a2240;
+  --autofill-text: #ffffff;
+  --overlay-bg: rgba(11, 15, 22, 0.85);
+  --shimmer-a: rgba(58, 79, 110, 0.35);
+  --shimmer-b: rgba(94, 205, 200, 0.25);
+}
+
+/* Light theme — warm paper, deepened teal for contrast */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f7f5f0;
+  --color-card: #ffffff;
+  --color-line: #d8d2c2;
+  --color-accent: #0e7c78;
+  --color-ink: #10141c;
+  --color-muted: #55647c;
+  --color-good: #15803d;
+  --color-warn: #b45309;
+  --color-bad: #dc2626;
+  --body-bg:
+    radial-gradient(900px 520px at 50% -180px, rgba(14, 124, 120, 0.13), transparent 65%),
+    linear-gradient(180deg, #fbf9f4 0%, #f7f5f0 420px, #f1ede2 100%);
+  --glow-1: rgba(14, 124, 120, 0.12);
+  --glow-2: rgba(58, 79, 110, 0.10);
+  --glow-3: rgba(14, 124, 120, 0.06);
+  --grid-line: rgba(16, 20, 28, 0.05);
+  --glass-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.72));
+  --glass-border: rgba(216, 210, 194, 0.9);
+  --panel-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.92), rgba(247, 245, 240, 0.94));
+  --panel-border: rgba(203, 196, 176, 0.95);
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 24px 60px -34px rgba(16, 20, 28, 0.35);
+  --corner: rgba(14, 124, 120, 0.55);
+  --term-bg: #10141c;
+  --term-scan: rgba(255, 255, 255, 0.02);
+  --grad-text: linear-gradient(100deg, #10141c 20%, #0e7c78 55%, #55647c 90%);
+  --selection: rgba(14, 124, 120, 0.25);
+  --autofill-bg: #ffffff;
+  --autofill-text: #10141c;
+  --overlay-bg: rgba(247, 245, 240, 0.85);
+  --shimmer-a: rgba(203, 196, 176, 0.4);
+  --shimmer-b: rgba(14, 124, 120, 0.18);
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-ink);
@@ -29,9 +92,9 @@ body {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(720px 420px at 18% -8%, rgba(94, 205, 200, 0.16), transparent 62%),
-    radial-gradient(640px 460px at 88% 6%, rgba(58, 79, 110, 0.35), transparent 65%),
-    radial-gradient(900px 600px at 50% 115%, rgba(94, 205, 200, 0.07), transparent 60%);
+    radial-gradient(720px 420px at 18% -8%, var(--glow-1), transparent 62%),
+    radial-gradient(640px 460px at 88% 6%, var(--glow-2), transparent 65%),
+    radial-gradient(900px 600px at 50% 115%, var(--glow-3), transparent 60%);
   z-index: 0;
 }
 .backdrop::after {
@@ -40,8 +103,8 @@ body {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(159, 176, 201, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(159, 176, 201, 0.045) 1px, transparent 1px);
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 75%);
   z-index: 0;
@@ -50,15 +113,15 @@ body {
 .font-display { font-family: var(--font-display); }
 
 .gradient-text {
-  background: linear-gradient(100deg, #ffffff 20%, #5ecdc8 55%, #9fb0c9 90%);
+  background: var(--grad-text);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .glass {
-  background: linear-gradient(160deg, rgba(26, 34, 64, 0.92), rgba(26, 34, 64, 0.55));
-  border: 1px solid rgba(58, 79, 110, 0.75);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   backdrop-filter: blur(10px);
 }
 
@@ -96,7 +159,7 @@ body {
   to { background-position: -200% 0; }
 }
 .shimmer {
-  background: linear-gradient(100deg, rgba(58,79,110,0.35) 40%, rgba(94,205,200,0.25) 50%, rgba(58,79,110,0.35) 60%);
+  background: linear-gradient(100deg, var(--shimmer-a) 40%, var(--shimmer-b) 50%, var(--shimmer-a) 60%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
@@ -109,7 +172,7 @@ body {
   outline-offset: 2px;
 }
 
-::selection { background: rgba(94, 205, 200, 0.35); }
+::selection { background: var(--selection); }
 
 @media print {
   .no-print { display: none !important; }
@@ -126,30 +189,29 @@ input:focus, textarea:focus {
   box-shadow: none;
 }
 input:-webkit-autofill {
-  -webkit-box-shadow: 0 0 0 1000px #1A2240 inset;
-  -webkit-text-fill-color: #FFFFFF;
-  caret-color: #FFFFFF;
+  -webkit-box-shadow: 0 0 0 1000px var(--autofill-bg) inset;
+  -webkit-text-fill-color: var(--autofill-text);
+  caret-color: var(--autofill-text);
 }
 
 /* ── Agent Console identity (B look × A typography) ─────────────────── */
 body {
-  background:
-    radial-gradient(900px 520px at 50% -180px, rgba(94, 205, 200, 0.14), transparent 65%),
-    linear-gradient(180deg, #0b0f16 0%, #10141c 420px, #0d1119 100%);
+  background: var(--body-bg);
   background-attachment: fixed;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 .console-panel {
   position: relative;
-  background: linear-gradient(165deg, rgba(26, 34, 64, 0.72), rgba(11, 15, 22, 0.88));
-  border: 1px solid rgba(58, 79, 110, 0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -30px rgba(0, 0, 0, 0.85);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--panel-shadow);
   backdrop-filter: blur(12px);
 }
 .console-panel::before, .console-panel::after {
   content: "";
   position: absolute;
   width: 14px; height: 14px;
-  border-color: rgba(94, 205, 200, 0.65);
+  border-color: var(--corner);
   border-style: solid;
   pointer-events: none;
 }
@@ -157,8 +219,16 @@ body {
 .console-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 14px; }
 .terminal {
   background:
-    repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 3px),
-    #05080d;
+    repeating-linear-gradient(0deg, var(--term-scan) 0 1px, transparent 1px 3px),
+    var(--term-bg);
+}
+html[data-theme="light"] .terminal {
+  --color-ink: #ffffff;
+  --color-muted: #9fb0c9;
+  --color-accent: #5ecdc8;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  color: #ffffff;
 }
 .mono-label {
   font-family: var(--font-mono);
