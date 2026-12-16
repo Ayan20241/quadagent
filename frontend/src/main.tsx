@@ -3,10 +3,11 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import Benchmark from "./Benchmark";
 import Metrics from "./Metrics";
+import Digest from "./Digest";
 import "./index.css";
 
 const path = window.location.pathname;
-const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : App;
+const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : App;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

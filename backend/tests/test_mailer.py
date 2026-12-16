@@ -16,3 +16,12 @@ def test_fake_transport_receives_diff():
 def test_transport_failure_never_raises():
     def boom(s, b): raise RuntimeError("smtp down")
     assert mailer.send_alert("Q", ["a"], [], _transport=boom) is False
+
+def test_digest_endpoint_lists_topics():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    r = c.get("/digest")
+    assert r.status_code == 200 and "items" in r.json()
+    r2 = c.post("/digest/send")
+    assert r2.status_code == 200  # graceful when email unconfigured

@@ -621,6 +621,48 @@ def watch_delete(topic_id: str) -> dict:
     return {"ok": True}
 
 
+
+@app.get("/digest")
+def digest() -> dict:
+    """Scheduled research digest: latest verified answer per watch topic,
+    newest first. The daily/weekly sweep keeps these fresh; this is the
+    read view (also emailable via POST /digest/send)."""
+    from app import store
+    try:
+        topics = store.list_watch_topics()
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
+    items = []
+    for t in topics:
+        last = t.get("last_result") or {}
+        summary = _watch_summary(t)
+        items.append({**summary,
+                      "summary": last.get("summary", ""),
+                      "trust_claims": summary["claims"][:3]})
+    items.sort(key=lambda x: x.get("last_checked") or "", reverse=True)
+    return {"items": items, "alerts": sum(1 for i in items if i["alert"]),
+            "generated_for": "watch topics"}
+
+
+@app.post("/digest/send")
+def digest_send(request: Request) -> dict:
+    """Email the digest (cron-secret protected like check-all).
+    Graceful no-op until mailer configured (docs/EMAIL_ALERTS.md)."""
+    import hmac
+    secret = os.getenv("QUADAGENT_CRON_SECRET", "")
+    if secret and not hmac.compare_digest(
+            request.headers.get("x-cron-secret", ""), secret):
+        raise HTTPException(401, "Invalid or missing X-Cron-Secret.")
+    from app.mailer import configured, send_alert
+    if not configured():
+        return {"sent": False, "reason": "email not configured"}
+    data = digest()
+    lines = [f"• {i['question']}: {i['summary'] or 'no answer yet'}"
+             for i in data["items"]]
+    sent = send_alert("Your QuadAgent research digest",
+                      lines or ["No watch topics yet."], [])
+    return {"sent": sent, "topics": len(data["items"])}
+
 @app.post("/jobs")
 def create_job(req: ResearchRequest, request: Request) -> dict:
     """Queue a research run; poll GET /jobs/{id}. SSE path unchanged."""
