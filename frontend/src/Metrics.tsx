@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "./theme";
+import { authHeaders } from "./api";
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8000";
 interface M { uptime_seconds: number; total_runs: number; runs: Record<string, number>;
   latency_seconds: { avg: number; p50: number; p95: number; samples: number };
@@ -19,7 +20,7 @@ function Bar({ label, value, max, suffix }: { label: string; value: number; max:
 export default function Metrics() {
   const [m, setM] = useState<M | null>(null);
   const [err, setErr] = useState(false);
-  useEffect(() => { const load = () => fetch(`${API_BASE}/metrics`).then(r => r.ok ? r.json() : Promise.reject()).then(setM).catch(() => setErr(true));
+  useEffect(() => { const load = () => fetch(`${API_BASE}/metrics`, { headers: authHeaders() }).then(r => r.ok ? r.json() : Promise.reject()).then(setM).catch(() => setErr(true));
     load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, []);
   const agents = Object.entries(m?.agent_latency_seconds ?? {});
   const maxAgent = Math.max(0.01, ...agents.map(([, v]) => v.avg));
@@ -36,9 +37,9 @@ export default function Metrics() {
       </span></header>
     <p className="mt-8 text-xs font-bold tracking-[0.22em] text-accent">OBSERVABILITY</p>
     <h1 className="font-display mt-3 text-4xl font-semibold sm:text-5xl">Cost &amp; latency, in the open.</h1>
-    <p className="mt-4 max-w-2xl leading-7 text-muted">Live counters from the public <span className="font-mono">/metrics</span> endpoint,
+    <p className="mt-4 max-w-2xl leading-7 text-muted">Live counters from the signed-in-only <span className="font-mono">/metrics</span> endpoint,
       refreshed every 15s. Process-local since last deploy — free-tier scope, stated honestly. Estimated cost is $0 on Groq/Tavily free tiers.</p>
-    {err && <p className="glass mt-10 rounded-3xl p-6 text-sm text-muted">Metrics endpoint unreachable — backend may be waking from sleep. Refresh in ~50s.</p>}
+    {err && <p className="glass mt-10 rounded-3xl p-6 text-sm text-muted">Metrics unavailable — sign in first (metrics are private), or backend is waking from sleep (~50s).</p>}
     {m && (<>
       <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[["Research runs", m.total_runs], ["Latency p50", `${m.latency_seconds.p50}s`],

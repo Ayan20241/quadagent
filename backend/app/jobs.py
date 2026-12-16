@@ -9,11 +9,11 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="quadagent-job")
 _jobs: dict[str, dict] = {}
 _lock = threading.Lock()
 
-def submit(fn, question: str, retries: int = 1) -> str:
+def submit(fn, question: str, retries: int = 1, owner: str = "local") -> str:
     job_id = uuid.uuid4().hex[:12]
     job = {"id": job_id, "question": question, "status": "queued",
            "progress": [], "result": None, "error": "", "attempts": 0,
-           "created_at": time.time(), "cancelled": False}
+           "created_at": time.time(), "cancelled": False, "owner": owner}
     with _lock: _jobs[job_id] = job
     def work():
         for attempt in range(retries + 1):

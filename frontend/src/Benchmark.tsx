@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { authHeaders } from "./api";
 import { ThemeToggle } from "./theme";
 
 interface Agg {
@@ -47,7 +48,7 @@ export default function Benchmark() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE}/metrics`)
+    fetch(`${API_BASE}/metrics`, { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setMetrics)
       .catch(() => setMetrics(null));
@@ -243,7 +244,7 @@ export default function Benchmark() {
                   ))}
                 </div>
                 <p className="mt-4 text-xs leading-5 text-muted">
-                  From the public <span className="font-mono">/metrics</span> endpoint —
+                  From the signed-in-only <span className="font-mono">/metrics</span> endpoint —
                   process-local counters, reset on redeploy (free-tier scope, stated honestly).
                 </p>
               </section>

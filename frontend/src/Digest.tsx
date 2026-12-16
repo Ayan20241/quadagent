@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "./theme";
-import { getFeatures, sendDigest } from "./api";
+import { authHeaders, getFeatures, sendDigest } from "./api";
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8000";
 
@@ -16,9 +16,9 @@ export default function Digest() {
   const [emailOn, setEmailOn] = useState<boolean | null>(null);
   useEffect(() => { getFeatures().then((f) => setEmailOn(f.email_alerts)).catch(() => setEmailOn(null)); }, []);
   useEffect(() => {
-    fetch(`${API}/digest`).then((r) => r.json())
+    fetch(`${API}/digest`, { headers: authHeaders() }).then((r) => { if (r.status === 401) throw new Error("Sign in to see your digest — watch topics are private."); return r.json(); })
       .then((d) => setItems(d.items ?? []))
-      .catch(() => setErr("Could not load digest — backend waking up, retry in a minute."));
+      .catch((e) => setErr(e instanceof Error && e.message.includes("Sign in") ? e.message : "Could not load digest — backend waking up, retry in a minute."));
   }, []);
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">

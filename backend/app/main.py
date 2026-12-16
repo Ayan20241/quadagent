@@ -26,7 +26,14 @@ logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("quadagent")
 
-app = FastAPI(title="QuadAgent", version="0.4.0")
+# API docs (/docs, /openapi.json) are OFF unless explicitly enabled —
+# they enumerate every endpoint for attackers. Local dev:
+# QUADAGENT_ENABLE_DOCS=1. Never enable on Render.
+_docs = os.getenv("QUADAGENT_ENABLE_DOCS") == "1"
+app = FastAPI(title="QuadAgent", version="0.4.0",
+              docs_url="/docs" if _docs else None,
+              redoc_url="/redoc" if _docs else None,
+              openapi_url="/openapi.json" if _docs else None)
 
 
 @app.middleware("http")
@@ -120,8 +127,9 @@ def health() -> dict:
 
 
 @app.get("/metrics")
-def metrics_endpoint() -> dict:
-    """Live operational metrics since process start (see app/metrics.py)."""
+def metrics_endpoint(request: Request) -> dict:
+    """Operational metrics — signed-in users only (was public)."""
+    require_user(request)
     return metrics.snapshot()
 
 
@@ -249,10 +257,22 @@ class TranslateRequest(BaseModel):
     demo: bool = False
 
 
+TRANSLATE_LANGS = {"Hindi", "Urdu", "Marathi", "Bengali", "Tamil",
+                   "Telugu", "Kannada", "Malayalam", "Gujarati", "Punjabi",
+                   "Spanish", "French", "German", "Arabic", "English"}
+
+
 @app.post("/translate")
-def translate(req: TranslateRequest) -> dict:
+def translate(req: TranslateRequest, request: Request) -> dict:
     """Translate verified claim texts for display. Quotes/citations stay
-    in the original language — only the claim rendering changes."""
+    in the original language — only the claim rendering changes.
+    Auth + caps: this burns LLM quota."""
+    user = require_user(request)
+    enforce_named_limit(request, "translate", 20, key=user["id"])
+    if req.target not in TRANSLATE_LANGS:
+        raise HTTPException(400, "Unsupported target language.")
+    if not req.texts or len(req.texts) > 50 or any(len(t) > 2000 for t in req.texts):
+        raise HTTPException(400, "Translate payload too large (max 50 texts, 2000 chars each).")
     llm, _s, _m, fast, _p = _providers(req.demo)
     judge = fast or llm
     listing = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(req.texts))
@@ -272,7 +292,9 @@ def translate(req: TranslateRequest) -> dict:
 
 
 @app.post("/upload")
-async def upload(file: UploadFile = File(...)) -> dict:
+async def upload(request: Request, file: UploadFile = File(...)) -> dict:
+    user = require_user(request)
+    enforce_named_limit(request, "upload", 20, key=user["id"])
     """Extract text from an uploaded PDF/text file (max 10 MB). The text
     is returned to the browser and sent back with the research request —
     nothing is stored server-side."""
@@ -379,13 +401,15 @@ def share(req: ShareRequest, request: Request) -> dict:
 
     if not store.enabled():
         raise HTTPException(503, "Shareable links need Supabase setup (docs/SUPABASE_SETUP.md).")
+    user = require_user(request)
+    enforce_named_limit(request, "share", 30, key=user["id"])
+    if len(req.result.model_dump_json()) > 500_000:
+        raise HTTPException(413, "Report too large to share.")
     try:
-        token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-        user = store.verify_user(token) if token else None
         payload = req.result.model_dump()
         payload["_gallery"] = bool(req.gallery and req.is_public)
         report_id = store.save_report(req.result.question, payload,
-                                      user_id=(user or {}).get("id"), is_public=req.is_public)
+                                      user_id=user.get("id"), is_public=req.is_public)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
     return {"id": report_id, "path": f"/r/{report_id}"}
@@ -720,14 +744,13 @@ def watch_delete(topic_id: str, request: Request) -> dict:
 
 
 
-@app.get("/digest")
-def digest() -> dict:
+def _digest_data(user_id: str | None) -> dict:
     """Scheduled research digest: latest verified answer per watch topic,
     newest first. The daily/weekly sweep keeps these fresh; this is the
     read view (also emailable via POST /digest/send)."""
     from app import store
     try:
-        topics = store.list_watch_topics()
+        topics = store.list_watch_topics(user_id)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
     items = []
@@ -742,19 +765,24 @@ def digest() -> dict:
             "generated_for": "watch topics"}
 
 
+@app.get("/digest")
+def digest(request: Request) -> dict:
+    """Your digest: latest verified answer per YOUR watch topic."""
+    user = require_user(request)
+    return _digest_data(user["id"])
+
+
 @app.post("/digest/send")
 def digest_send(request: Request) -> dict:
-    """Email the digest (cron-secret protected like check-all).
-    Graceful no-op until mailer configured (docs/EMAIL_ALERTS.md)."""
-    import hmac
-    secret = os.getenv("QUADAGENT_CRON_SECRET", "")
-    if secret and not hmac.compare_digest(
-            request.headers.get("x-cron-secret", ""), secret):
-        raise HTTPException(401, "Invalid or missing X-Cron-Secret.")
+    """Email the digest. Cron secret (all topics) or signed-in user
+    (own topics). Graceful no-op until mailer configured."""
+    user = require_cron_or_user(request)
+    enforce_named_limit(request, "digest_send", 6,
+                        key=(user or {}).get("id", "cron"))
     from app.mailer import configured, send_alert
     if not configured():
         return {"sent": False, "reason": "email not configured"}
-    data = digest()
+    data = _digest_data(user["id"] if user else None)
     lines = [f"• {i['question']}: {i['summary'] or 'no answer yet'}"
              for i in data["items"]]
     sent = send_alert("Your QuadAgent research digest",
@@ -765,6 +793,7 @@ def digest_send(request: Request) -> dict:
 def create_job(req: ResearchRequest, request: Request) -> dict:
     """Queue a research run; poll GET /jobs/{id}. SSE path unchanged."""
     from app import jobs
+    user = require_user(request)
     enforce_rate_limit(request, req.demo)
     llm, search, mode, fast, panel = _providers(req.demo)
     document = _document(req)
@@ -781,19 +810,24 @@ def create_job(req: ResearchRequest, request: Request) -> dict:
                 result = event["result"]
         metrics.record_run(result.mode, result.stats.seconds, result.verification, stats=result.stats)
         return result.model_dump()
-    return {"job_id": jobs.submit(run, req.question), "status": "queued"}
+    return {"job_id": jobs.submit(run, req.question, owner=user["id"]), "status": "queued"}
 
 
 @app.get("/jobs/{job_id}")
-def job_status(job_id: str) -> dict:
+def job_status(job_id: str, request: Request) -> dict:
     from app import jobs
+    user = require_user(request)
     job = jobs.status(job_id)
-    if not job:
+    if not job or job.get("owner") != user["id"]:
         raise HTTPException(404, "Job not found (jobs are process-local).")
-    return job
+    return {k: v for k, v in job.items() if k != "owner"}
 
 
 @app.delete("/jobs/{job_id}")
-def job_cancel(job_id: str) -> dict:
+def job_cancel(job_id: str, request: Request) -> dict:
     from app import jobs
+    user = require_user(request)
+    job = jobs.status(job_id)
+    if not job or job.get("owner") != user["id"]:
+        raise HTTPException(404, "Job not found (jobs are process-local).")
     return {"cancelled": jobs.cancel(job_id)}

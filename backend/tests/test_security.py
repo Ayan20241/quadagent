@@ -135,3 +135,25 @@ def test_watch_endpoints_401_when_accounts_on(monkeypatch):
     assert c.post("/watch", json={"question": "Q?"}).status_code == 401
     assert c.delete("/watch/whatever").status_code == 401
     assert c.get("/watch/whatever/report").status_code == 401
+
+
+def test_private_endpoints_401_when_accounts_on(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import store
+    from app.main import app
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "sb_secret_test")
+    monkeypatch.delenv("QUADAGENT_CRON_SECRET", raising=False)
+    monkeypatch.setattr(store, "verify_user", lambda t: None)
+    c = TestClient(app, raise_server_exceptions=False)
+    assert c.get("/metrics").status_code == 401
+    assert c.get("/digest").status_code == 401
+    assert c.post("/digest/send").status_code == 401
+    assert c.post("/translate", json={"texts": ["hi"], "demo": True}).status_code == 401
+    assert c.post("/upload", files={"file": ("a.txt", b"hello")}).status_code == 401
+    assert c.post("/share", json={"result": {"question": "q"}}).status_code == 401
+    assert c.get("/jobs/abc").status_code == 401
+    assert c.delete("/jobs/abc").status_code == 401
+    assert c.post("/watch/check-all?demo=true").status_code == 401
+    assert c.get("/docs").status_code == 404
+    assert c.get("/openapi.json").status_code == 404
