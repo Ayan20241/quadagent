@@ -20,13 +20,13 @@ export default function AuthPanel({ session, setSession }: {
       .catch(() => setMsg("Session expired — sign in again."));
   }, [open, session]);
   return (
-    <span className="relative">
+    <div className="relative shrink-0">
       <button onClick={() => setOpen(!open)} aria-haspopup="dialog" aria-expanded={open}
-        className="flex h-8 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap sm:px-3 text-muted transition hover:bg-accent/12 hover:text-accent">
-        {session ? "My reports" : "Sign in"}
+        className="flex h-8 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap text-muted transition hover:bg-accent/12 hover:text-accent sm:px-3">
+        {session ? (<><span className="hidden min-[480px]:inline">My reports</span><span className="min-[480px]:hidden">Reports</span></>) : "Sign in"}
       </button>
       {open && (
-        <span role="dialog" aria-label="Account" className="console-panel absolute right-0 top-10 z-40 block w-72 rounded-2xl p-4 text-left shadow-xl">
+        <div role="dialog" aria-label="Account" className="console-panel absolute top-[calc(100%+10px)] right-0 z-50 block max-h-[calc(100dvh-6rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-4 text-left shadow-xl">
           {!authConfigured && <span className="block text-xs leading-5 text-muted">
             Accounts setup pending — 2-minute guide in <span className="font-mono">docs/AUTH_SETUP.md</span>.
             Research, sharing and downloads work without an account.</span>}
@@ -58,7 +58,7 @@ export default function AuthPanel({ session, setSession }: {
               onClick={() => { signOut(); setSession(null); }}>Sign out</button>
           </>)}
           {msg && !session && <span className="mt-2 block text-xs text-muted">{msg}</span>}
-        </span>)}
-    </span>
+        </div>)}
+    </div>
   );
 }
