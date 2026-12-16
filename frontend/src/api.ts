@@ -277,7 +277,18 @@ export interface WatchTopic {
   diff: WatchDiff;
   claims: string[];
   claim_count: number;
+  interval_hours: number;
+  frequency: string;
+  next_check_at: string | null;
+  due: boolean;
 }
+
+export const WATCH_FREQUENCIES = [
+  { hours: 6, label: "Every 6 hours" },
+  { hours: 24, label: "Daily" },
+  { hours: 48, label: "Every 2 days" },
+  { hours: 168, label: "Weekly" },
+];
 
 async function watchFetch(path: string, init?: RequestInit) {
   const resp = await fetch(`${API_BASE}${path}`, init);
@@ -292,11 +303,11 @@ export async function listWatch(): Promise<{ topics: WatchTopic[]; alerts: numbe
   return watchFetch("/watch");
 }
 
-export async function addWatch(question: string): Promise<WatchTopic> {
+export async function addWatch(question: string, intervalHours = 24): Promise<WatchTopic> {
   const data = await watchFetch("/watch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, interval_hours: intervalHours }),
   });
   return data.topic as WatchTopic;
 }
@@ -305,12 +316,24 @@ export async function checkWatch(id: string, demo: boolean): Promise<{ changed: 
   return watchFetch(`/watch/${id}/check?demo=${demo}`, { method: "POST" });
 }
 
-export async function checkAllWatch(demo: boolean): Promise<{ checked: number; alerts: number }> {
+export async function checkAllWatch(demo: boolean): Promise<{ checked: number; alerts: number; skipped_not_due: number }> {
   return watchFetch(`/watch/check-all?demo=${demo}`, { method: "POST" });
 }
 
 export async function markWatchSeen(id: string): Promise<void> {
   await watchFetch(`/watch/${id}/seen`, { method: "POST" });
+}
+
+export async function setWatchTimer(id: string, intervalHours: number): Promise<void> {
+  await watchFetch(`/watch/${id}/timer`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ interval_hours: intervalHours }),
+  });
+}
+
+export async function getWatchReport(id: string): Promise<{ topic: WatchTopic; report: ResearchResult }> {
+  return watchFetch(`/watch/${id}/report`);
 }
 
 export async function deleteWatch(id: string): Promise<void> {

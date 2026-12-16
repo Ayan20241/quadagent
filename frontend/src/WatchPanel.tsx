@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addWatch, checkAllWatch, checkWatch, deleteWatch, listWatch,
-  markWatchSeen, type WatchTopic,
+  addWatch, checkAllWatch, checkWatch, deleteWatch, getWatchReport,
+  listWatch, markWatchSeen, setWatchTimer, WATCH_FREQUENCIES,
+  type ResearchResult, type WatchTopic,
 } from "./api";
+
+function nextCheckLabel(t: WatchTopic): string {
+  if (!t.last_checked) return "due on next auto-check";
+  if (!t.next_check_at) return "";
+  const dt = new Date(t.next_check_at);
+  const when = dt.toLocaleString(undefined, {
+    weekday: "short", hour: "numeric", minute: "2-digit",
+  });
+  return t.due ? "due now" : `next check ${when}`;
+}
 
 function timeAgo(iso: string | null): string {
   if (!iso) return "never checked";
@@ -17,10 +28,12 @@ function timeAgo(iso: string | null): string {
 /** Header bell + watch-topics panel: auto-check diffs and alerts.
  *  A scheduler hits POST /watch/check-all (docs/AUTOMATION.md); this panel
  *  surfaces alerts, diffs, manual checks, add/delete. */
-export default function WatchPanel({ demo, addRequest }: {
+export default function WatchPanel({ demo, addRequest, onViewReport }: {
   demo: boolean;
   /** Incrementing signal from the report's "Watch this question" button. */
   addRequest: { question: string; nonce: number } | null;
+  /** Open the topic's latest verified report in the main report view. */
+  onViewReport: (report: ResearchResult) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [topics, setTopics] = useState<WatchTopic[]>([]);
@@ -30,6 +43,8 @@ export default function WatchPanel({ demo, addRequest }: {
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [intervalHours, setIntervalHours] = useState(24);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
@@ -69,15 +84,15 @@ export default function WatchPanel({ demo, addRequest }: {
     if (!q) return;
     setBusy("add"); setMsg("");
     try {
-      await addWatch(q);
+      await addWatch(q, intervalHours);
       setDraft("");
       await refresh();
-      setMsg("Watching — first check sets the baseline, later changes alert you.");
+      setMsg(`Watching (${WATCH_FREQUENCIES.find((f) => f.hours === intervalHours)?.label ?? "Daily"}) — first check sets the baseline and answer, later changes alert you.`);
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Could not add watch.");
     }
     setBusy("");
-  }, [refresh]);
+  }, [refresh, intervalHours]);
 
   useEffect(() => {
     if (addRequest?.nonce) {
@@ -109,7 +124,7 @@ export default function WatchPanel({ demo, addRequest }: {
     try {
       const r = await checkAllWatch(demo);
       await refresh();
-      setMsg(`Checked ${r.checked} topic(s) — ${r.alerts} with changes.`);
+      setMsg(`Checked ${r.checked} due topic(s) — ${r.alerts} with changes${r.skipped_not_due ? `, ${r.skipped_not_due} not due yet (timer)` : ""}.`);
     } catch (err) {
       setMsg(err instanceof Error ? err.message : "Check-all failed.");
     }
@@ -172,6 +187,24 @@ export default function WatchPanel({ demo, addRequest }: {
             </button>
           </div>
 
+          <label className="mt-2 flex items-center gap-2 text-xs text-muted">
+            <span className="font-semibold">Timer</span>
+            <select
+              value={intervalHours}
+              onChange={(e) => setIntervalHours(Number(e.target.value))}
+              aria-label="Auto-check timer for new watch question"
+              className="rounded-lg border border-line bg-bg/50 px-2 py-1.5 text-xs font-semibold text-ink outline-none focus:border-accent"
+            >
+              {WATCH_FREQUENCIES.map((f) => (
+                <option key={f.hours} value={f.hours}>{f.label}</option>
+              ))}
+            </select>
+            <span>auto-checks on this timer; changes alert you.</span>
+          </label>
+          {intervalHours === 6 && (
+            <p className="mt-1 text-xs text-muted">Note: every 6 hours = 4 live research runs/day for this topic (quota).</p>
+          )}
+
           {topics.length > 0 && (
             <button
               onClick={() => void runCheckAll()}
@@ -211,6 +244,30 @@ export default function WatchPanel({ demo, addRequest }: {
                   )}
                 </p>
 
+                <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span aria-hidden>⏱</span>
+                  <span className="font-semibold text-ink">{t.frequency ?? "Daily"}</span>
+                  <span>· {nextCheckLabel(t)}</span>
+                  <select
+                    value={t.interval_hours ?? 24}
+                    aria-label={`Timer for ${t.question}`}
+                    onChange={async (e) => {
+                      try {
+                        await setWatchTimer(t.id, Number(e.target.value));
+                        await refresh();
+                        setMsg("Timer updated.");
+                      } catch (err) {
+                        setMsg(err instanceof Error ? err.message : "Timer update failed.");
+                      }
+                    }}
+                    className="rounded-lg border border-line bg-bg/50 px-1.5 py-1 text-xs font-semibold text-ink outline-none focus:border-accent"
+                  >
+                    {WATCH_FREQUENCIES.map((f) => (
+                      <option key={f.hours} value={f.hours}>{f.label}</option>
+                    ))}
+                  </select>
+                </p>
+
                 {expanded === t.id && (t.diff.added.length > 0 || t.diff.removed.length > 0) && (
                   <div className="mt-2 space-y-1.5 text-xs leading-5">
                     {t.diff.added.map((c) => (
@@ -227,6 +284,29 @@ export default function WatchPanel({ demo, addRequest }: {
                 )}
 
                 <div className="mt-2 flex flex-wrap gap-1.5">
+                  {t.last_checked ? (
+                    <button
+                      onClick={async () => {
+                        setBusy(`view-${t.id}`); setMsg("");
+                        try {
+                          const data = await getWatchReport(t.id);
+                          setOpen(false);
+                          onViewReport(data.report);
+                        } catch (err) {
+                          setMsg(err instanceof Error ? err.message : "Could not load answer.");
+                        }
+                        setBusy("");
+                      }}
+                      disabled={busy === `view-${t.id}`}
+                      className="rounded-full bg-accent px-3 py-1 text-xs font-bold text-bg transition hover:opacity-90 disabled:opacity-50"
+                    >
+                      {busy === `view-${t.id}` ? "Opening…" : "View answer"}
+                    </button>
+                  ) : (
+                    <span className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">
+                      No answer yet — Check now creates it
+                    </span>
+                  )}
                   <button
                     onClick={() => void runCheck(t.id)}
                     disabled={busy === t.id}
@@ -250,12 +330,34 @@ export default function WatchPanel({ demo, addRequest }: {
                       Mark seen
                     </button>
                   )}
-                  <button
-                    onClick={async () => { await deleteWatch(t.id); await refresh(); }}
-                    className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted transition hover:border-(--color-bad) hover:text-(--color-bad)"
-                  >
-                    Delete
-                  </button>
+                  {confirmDelete === t.id ? (
+                    <>
+                      <button
+                        onClick={async () => {
+                          await deleteWatch(t.id);
+                          setConfirmDelete(null);
+                          await refresh();
+                          setMsg("Watch question deleted.");
+                        }}
+                        className="rounded-full bg-(--color-bad) px-2.5 py-1 text-xs font-bold text-white transition hover:opacity-90"
+                      >
+                        Confirm delete
+                      </button>
+                      <button
+                        onClick={() => setConfirmDelete(null)}
+                        className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDelete(t.id)}
+                      className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted transition hover:border-(--color-bad) hover:text-(--color-bad)"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

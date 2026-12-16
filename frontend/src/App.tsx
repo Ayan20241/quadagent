@@ -531,7 +531,11 @@ export default function App() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-line/70 bg-bg/40 p-1 sm:gap-1">
-            <WatchPanel demo={demo} addRequest={watchAdd} />
+            <WatchPanel demo={demo} addRequest={watchAdd} onViewReport={(r) => {
+              setQuestion(r.question); setResult(r); setLog(r.log ?? []);
+              setChat([]); setChatOpen(false); setPhase("done"); setSelected(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }} />
             <span className="h-5 w-px bg-line/70" aria-hidden />
             <AuthPanel session={session} setSession={setSession} />
             <span className="h-5 w-px bg-line/70" aria-hidden />
