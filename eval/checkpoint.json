@@ -111,6 +111,75 @@
         "dropped": 1
       },
       "ablation": "single-judge"
+    },
+    "What percentage of the world's population has internet access?": {
+      "question": "What percentage of the world's population has internet access?",
+      "baseline": {
+        "claims": 7,
+        "supported": 5,
+        "unsupported": 2,
+        "unsupported_rate": 0.286,
+        "citation_failures": 0,
+        "seconds": 14.6
+      },
+      "quadagent": {
+        "claims": 6,
+        "supported": 6,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 108.9,
+        "drafted": 7,
+        "caught_by_critic": 1,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
+    },
+    "How many moons does Saturn have?": {
+      "question": "How many moons does Saturn have?",
+      "baseline": {
+        "claims": 6,
+        "supported": 5,
+        "unsupported": 1,
+        "unsupported_rate": 0.167,
+        "citation_failures": 0,
+        "seconds": 39.6
+      },
+      "quadagent": {
+        "claims": 4,
+        "supported": 3,
+        "unsupported": 1,
+        "unsupported_rate": 0.25,
+        "citation_failures": 0,
+        "seconds": 132.5,
+        "drafted": 7,
+        "caught_by_critic": 3,
+        "dropped": 2
+      },
+      "ablation": "single-judge"
+    },
+    "What is the boiling point of water at the top of Mount Everest?": {
+      "question": "What is the boiling point of water at the top of Mount Everest?",
+      "baseline": {
+        "claims": 5,
+        "supported": 3,
+        "unsupported": 2,
+        "unsupported_rate": 0.4,
+        "citation_failures": 1,
+        "seconds": 49.2
+      },
+      "quadagent": {
+        "claims": 8,
+        "supported": 8,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 86.3,
+        "drafted": 8,
+        "caught_by_critic": 0,
+        "dropped": 0
+      },
+      "ablation": "single-judge"
     }
   }
 }
