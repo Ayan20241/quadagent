@@ -230,11 +230,11 @@ export async function persistenceEnabled(): Promise<boolean> {
   }
 }
 
-export async function shareReport(result: ResearchResult, isPublic = true, token?: string): Promise<string> {
+export async function shareReport(result: ResearchResult, isPublic = true, token?: string, gallery = false): Promise<string> {
   const resp = await fetch(`${API_BASE}/share`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ result, is_public: isPublic }),
+    body: JSON.stringify({ result, is_public: isPublic, gallery }),
   });
   if (!resp.ok) throw new Error(`Share failed (${resp.status})`);
   const data = await resp.json();

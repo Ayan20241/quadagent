@@ -332,6 +332,7 @@ def public_verify(
 class ShareRequest(BaseModel):
     result: ResearchResult
     is_public: bool = True
+    gallery: bool = False
 
 
 @app.post("/share")
@@ -343,7 +344,9 @@ def share(req: ShareRequest, request: Request) -> dict:
     try:
         token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
         user = store.verify_user(token) if token else None
-        report_id = store.save_report(req.result.question, req.result.model_dump(),
+        payload = req.result.model_dump()
+        payload["_gallery"] = bool(req.gallery and req.is_public)
+        report_id = store.save_report(req.result.question, payload,
                                       user_id=(user or {}).get("id"), is_public=req.is_public)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
@@ -361,6 +364,16 @@ def shared(report_id: str) -> dict:
     if not row or row.get("is_public") is False:
         raise HTTPException(404, "Report not found (or private).")
     return row
+
+
+@app.get("/gallery")
+def gallery() -> dict:
+    """Public gallery of opt-in shared verified reports."""
+    from app import store
+    try:
+        return {"items": store.list_gallery()}
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
 
 
 @app.get("/my-reports")

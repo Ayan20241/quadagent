@@ -155,6 +155,7 @@ export default function App() {
   const [canShare, setCanShare] = useState(false);
   const { session, setSession } = useSession();
   const [sharePublic, setSharePublic] = useState(true);
+  const [shareGallery, setShareGallery] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
   const [dlBusy, setDlBusy] = useState("");
   const [dlMsg, setDlMsg] = useState("");
@@ -993,7 +994,7 @@ export default function App() {
                     <button
                       onClick={async () => {
                         try {
-                          const url = await shareReport(result, sharePublic, session?.access_token);
+                          const url = await shareReport(result, sharePublic, session?.access_token, shareGallery);
                           await navigator.clipboard.writeText(url);
                           setShareMsg("Link copied: " + url);
                         } catch {
@@ -1016,6 +1017,12 @@ export default function App() {
                     <label className="flex items-center gap-1.5 text-xs text-muted" title="Public links open for anyone; private reports stay in My reports">
                       <input type="checkbox" checked={sharePublic} onChange={(e) => setSharePublic(e.target.checked)} className="h-3.5 w-3.5 accent-(--color-accent)" />
                       Public link
+                    </label>
+                  )}
+                  {canShare && (
+                    <label className="flex items-center gap-1.5 text-xs text-muted" title="Also list this report in the public gallery">
+                      <input type="checkbox" checked={shareGallery} onChange={(e) => setShareGallery(e.target.checked)} className="h-3.5 w-3.5 accent-(--color-accent)" />
+                      Publish to gallery
                     </label>
                   )}
                   <div ref={dlRef} className="relative">
@@ -1542,6 +1549,7 @@ export default function App() {
             {" · "}
             <a href="/benchmark" className="font-semibold text-accent underline-offset-2 hover:underline">Benchmark</a>
             {" · "}
+            <a href="/gallery" className="font-semibold text-accent underline-offset-2 hover:underline">Gallery</a>{" · "}
             <a href="/compare" className="font-semibold text-accent underline-offset-2 hover:underline">Compare</a>{" · "}
             <a href="/digest" className="font-semibold text-accent underline-offset-2 hover:underline">Digest</a>{" · "}
             <a href="/metrics" className="font-semibold text-accent underline-offset-2 hover:underline">Metrics</a>

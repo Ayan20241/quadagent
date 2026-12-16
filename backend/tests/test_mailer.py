@@ -61,3 +61,9 @@ def test_compare_demo_side_by_side():
     assert r.status_code == 200
     d = r.json()
     assert d["a"]["claims"] and d["b"]["claims"] and d["rows"]
+
+def test_gallery_endpoint():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).get("/gallery")
+    assert r.status_code == 200 and "items" in r.json()

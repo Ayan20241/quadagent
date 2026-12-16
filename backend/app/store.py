@@ -240,3 +240,27 @@ def delete_watch_topic(topic_id: str) -> bool:
         )
         _check(resp)
     return True
+
+
+def list_gallery(limit: int = 30) -> list[dict]:
+    """Opt-in public gallery: reports whose payload has _gallery=true."""
+    if not enabled():
+        return []
+    with _client() as client:
+        resp = client.get("/reports", params={
+            "select": "id,question,payload,created_at,is_public",
+            "order": "created_at.desc", "limit": "100"})
+        if resp.status_code >= 400:
+            return []
+        rows = resp.json()
+    out = []
+    for r in rows:
+        payload = r.get("payload") or {}
+        if payload.get("_gallery") and r.get("is_public") is not False:
+            out.append({"id": r["id"], "question": r["question"],
+                        "summary": payload.get("summary", ""),
+                        "claims": len(payload.get("claims", [])),
+                        "created_at": r.get("created_at")})
+        if len(out) >= limit:
+            break
+    return out
