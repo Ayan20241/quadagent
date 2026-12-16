@@ -54,7 +54,7 @@ export default function AuthPanel({ session, setSession }: {
                 <a key={r.id} href={`/r/${r.id}`} className="block truncate rounded-lg px-2 py-1.5 text-xs hover:bg-accent/10">
                   {r.is_public ? "🌐" : "🔒"} {r.question}</a>))}
             </span>
-            <button className="mt-3 text-xs font-semibold text-muted hover:text-accent"
+            <button className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-bg/40 px-3 py-2.5 text-sm font-semibold text-ink transition hover:border-bad/60 hover:text-bad"
               onClick={() => { signOut(); setSession(null); }}>Sign out</button>
           </>)}
           {msg && !session && <span className="mt-2 block text-xs text-muted">{msg}</span>}
