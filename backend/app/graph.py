@@ -232,9 +232,24 @@ def _collect_stats(started: float, llms: list, search, agent_seconds=None) -> Ru
     )
 
 
-def _summary(claims: list[Claim]) -> str:
+TEMPLATES = {"standard", "market", "exam", "news"}
+
+def _summary(claims: list[Claim], template: str = "standard") -> str:
     """Extractive summary: the verified claims themselves, joined.
-    No LLM paraphrase — a summary must not introduce unverified wording."""
+    No LLM paraphrase — a summary must not introduce unverified wording.
+    Templates only re-frame verified claims with section labels."""
+    if not claims:
+        return ""
+    if template == "market":
+        nums = [c.text for c in claims if any(ch.isdigit() for ch in c.text)]
+        rest = [c.text for c in claims if c.text not in nums]
+        parts = ["MARKET BRIEF — Key numbers: " + " ".join(nums[:3])]
+        if rest: parts.append("Context: " + " ".join(rest[:2]))
+        return " ".join(parts)
+    if template == "exam":
+        return "EXAM NOTES — Remember: " + " • ".join(c.text for c in claims[:5])
+    if template == "news":
+        return "NEWS SUMMARY — Latest verified: " + " ".join(c.text for c in claims[:3])
     return " ".join(c.text for c in claims[:4])
 
 
@@ -248,6 +263,7 @@ def run_research(
     document: list[Source] | None = None,
     web_search: bool = True,
     deep: bool = False,
+    template: str = "standard",
 ) -> ResearchResult:
     started = time.time()
     counting = CountingSearch(search)
@@ -269,7 +285,7 @@ def run_research(
         dropped_claims=final.get("dropped_claims", []),
         verification=final.get("stats", VerificationStats()),
         stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting, agent_seconds),
-        summary=_summary(final.get("claims", [])),
+        summary=_summary(final.get("claims", []), template),
         log=final.get("log", []),
         mode=mode,
     )
@@ -285,6 +301,7 @@ def stream_research(
     document: list[Source] | None = None,
     web_search: bool = True,
     deep: bool = False,
+    template: str = "standard",
 ):
     """Yield progress events as each agent finishes, then the final result.
     Events: {"type": "log", "node": str, "lines": [str]}
@@ -320,7 +337,7 @@ def stream_research(
             dropped_claims=state.get("dropped_claims", []),
             verification=state.get("stats", VerificationStats()),
             stats=_collect_stats(started, [llm, fast_llm] + (panel_llms or []), counting, agent_seconds),
-            summary=_summary(state.get("claims", [])),
+            summary=_summary(state.get("claims", []), template),
             log=state.get("log", []),
             mode=mode,
         ),

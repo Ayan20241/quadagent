@@ -56,6 +56,7 @@ class ResearchRequest(BaseModel):
     document_url: str = ""
     web_search: bool = True
     deep: bool = False
+    template: str = "standard"
 
 
 def _document(req: ResearchRequest):
@@ -130,7 +131,7 @@ def research(req: ResearchRequest, request: Request) -> ResearchResult:
         return cached
     enforce_rate_limit(request, req.demo)
     llm, search, mode, fast, panel = _providers(req.demo)
-    result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep)
+    result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep, template=req.template)
     research_cache.set(key, result)
     metrics.record_run(result.mode, result.stats.seconds, result.verification, stats=result.stats)
     logger.info("research done mode=%s claims=%d dropped=%d seconds=%s",
@@ -157,7 +158,7 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
             return
         try:
             for event in stream_research(
-                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep
+                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep, template=req.template
             ):
                 if event["type"] == "result":
                     research_cache.set(key, event["result"])
@@ -272,7 +273,7 @@ def public_research(
     llm, search, mode, fast, panel = _providers(req.demo)
     return run_research(
         req.question, llm, search, mode=mode, fast_llm=fast,
-        panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep,
+        panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep, template=req.template,
     )
 
 
@@ -675,7 +676,7 @@ def create_job(req: ResearchRequest, request: Request) -> dict:
         result = None
         for event in stream_research(req.question, llm, search, mode=mode,
                                      fast_llm=fast, panel_llms=panel,
-                                     document=document, web_search=req.web_search, deep=req.deep):
+                                     document=document, web_search=req.web_search, deep=req.deep, template=req.template):
             if cancelled():
                 raise RuntimeError("cancelled by user")
             if event["type"] == "log":

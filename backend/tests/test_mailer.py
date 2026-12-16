@@ -32,3 +32,14 @@ def test_deep_budgets_larger():
     assert d.max_sub_questions > s.max_sub_questions
     assert d.max_sources_per_question > s.max_sources_per_question
     assert d.max_claims > s.max_claims
+
+def test_templates_reframe_verified_claims_only():
+    from app.graph import _summary
+    from app.models import Claim
+    claims = [Claim(text="UPI share is 83%.", source_id="S1", quote="83%"),
+              Claim(text="Growth continues.", source_id="S1", quote="growth")]
+    assert _summary(claims, "market").startswith("MARKET BRIEF")
+    assert "83%" in _summary(claims, "market")
+    assert _summary(claims, "exam").startswith("EXAM NOTES")
+    assert _summary(claims, "news").startswith("NEWS SUMMARY")
+    assert _summary([], "market") == ""
