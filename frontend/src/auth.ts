@@ -1,4 +1,4 @@
-// Supabase Auth (magic link) via REST — no SDK dependency.
+// Supabase Auth (Google OAuth + magic link) via REST — no SDK dependency.
 // Activates when VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY are set
 // (publishable key, browser-safe). See docs/AUTH_SETUP.md.
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -24,6 +24,13 @@ export async function sendMagicLink(email: string): Promise<void> {
     body: JSON.stringify({ email, create_user: true,
       options: { email_redirect_to: window.location.origin } }) });
   if (!r.ok) throw new Error(`Sign-in email failed (${r.status})`);
+}
+export function signInWithGoogle(): void {
+  // Supabase OAuth authorize endpoint; returns to this origin with
+  // #access_token=... in the hash, which loadSession() already handles.
+  // Needs the Google provider enabled in Supabase (docs/AUTH_SETUP.md).
+  const redirect = encodeURIComponent(window.location.origin);
+  window.location.href = `${URL_}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
 }
 export function signOut() { localStorage.removeItem("quadagent-session"); }
 export async function myReports(token: string) {
