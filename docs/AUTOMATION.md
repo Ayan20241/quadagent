@@ -8,7 +8,10 @@ diffed against the previous snapshot, and any change raises an alert
 ## How it works
 
 1. Add a topic in the **Watch** panel (header bell) or via
-   **Watch this question** on any report.
+   **Watch this question** on any report. Pick its **timer** on add
+   (Every 6 hours / Daily / Every 2 days / Weekly) and edit it anytime
+   from the topic card. **View answer** opens the full latest verified
+   report; **Delete** asks for confirmation first.
 2. First check sets the **baseline** (never alerts — everything is new).
 3. Later checks diff verified claim texts: `added` / `removed`.
    A non-empty diff sets `alert=true` until you **Mark seen**.
@@ -22,9 +25,11 @@ diffed against the previous snapshot, and any change raises an alert
 | Endpoint | Purpose |
 |---|---|
 | `GET /watch` | Topics with diff/alert state + total `alerts` |
-| `POST /watch` `{question}` | Add a topic |
+| `POST /watch` `{question, interval_hours}` | Add a topic with timer (6/24/48/168, default 24) |
+| `PATCH /watch/{id}/timer` `{interval_hours}` | Edit a topic's timer |
+| `GET /watch/{id}/report` | Full latest verified report (the answer) |
 | `POST /watch/{id}/check?demo=false` | Check one topic now |
-| `POST /watch/check-all?demo=false` | Scheduler sweep over all topics (cap `QUADAGENT_WATCH_MAX`, default 10) |
+| `POST /watch/check-all?demo=false` | Scheduler sweep over **due** topics only (timer reached or never checked; cap `QUADAGENT_WATCH_MAX`, default 10; reports `skipped_not_due`) |
 | `POST /watch/{id}/seen` | Clear alert after viewing diff |
 | `DELETE /watch/{id}` | Remove topic |
 
@@ -50,6 +55,20 @@ but per-IP rate-limited (same limiter as research) — set the secret
 before pointing a public scheduler at it, otherwise anyone can burn
 your quota by calling check-all.
 
+## Timer semantics
+
+Each topic stores `interval_hours` + `next_check_at` in
+`last_result._watch`. The sweep only checks **due** topics; a manual
+**Check now** ignores the timer and resets `next_check_at` to
+now + interval. Editing the timer recomputes next check from
+`last_checked`.
+
+**Granularity limit, plainly:** a timer can only fire when a sweep
+runs. With the current daily ~09:50 IST Assistant-cron sweep, an
+"Every 6 hours" topic is effectively checked once a day (it will
+always be due at sweep time). True 6-hour checks need the sweep itself
+scheduled every 6 hours — and that multiplies quota (below).
+
 ## Quota cost — honest numbers
 
 One live check ≈ one live research run: planner + writer + critic
@@ -58,6 +77,9 @@ capped ~100/day on free tier) plus ~4–12 Tavily searches (1,000/month
 free). Practical guidance:
 
 - **Daily sweep of ≤5 topics** ≈ sustainable on free tiers.
+- Per timer: **Every 6 hours = 4 live runs/day/topic** (only if the
+  sweep runs that often) — two such topics ≈ 8 runs/day, near Groq
+  free caps. Daily = 1/day, Every 2 days = 0.5/day, Weekly ≈ 0.14/day.
 - Hourly sweeps or >10 topics will exhaust Groq daily caps and eat
   the Tavily month fast — the sweep caps at `QUADAGENT_WATCH_MAX`
   topics and reports `skipped`.
