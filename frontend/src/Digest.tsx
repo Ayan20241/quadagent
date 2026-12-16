@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "./theme";
+import { getFeatures, sendDigest } from "./api";
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8000";
 
@@ -11,6 +12,9 @@ interface Item {
 export default function Digest() {
   const [items, setItems] = useState<Item[]>([]);
   const [err, setErr] = useState("");
+  const [mailMsg, setMailMsg] = useState("");
+  const [emailOn, setEmailOn] = useState<boolean | null>(null);
+  useEffect(() => { getFeatures().then((f) => setEmailOn(f.email_alerts)).catch(() => setEmailOn(null)); }, []);
   useEffect(() => {
     fetch(`${API}/digest`).then((r) => r.json())
       .then((d) => setItems(d.items ?? []))
@@ -29,6 +33,12 @@ export default function Digest() {
         (daily/weekly). Changed claims are flagged.
       </p>
       {err && <p className="mt-4 text-sm text-(--color-bad)">{err}</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button onClick={async () => { setMailMsg("Sending…"); try { const r = await sendDigest(); setMailMsg(r.sent ? "Digest emailed." : `Not sent — ${r.reason ?? "email not configured"}.`); } catch { setMailMsg("Send failed — backend waking up or cron secret set."); } }}
+          className="rounded-full border border-line px-4 py-1.5 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent">Email me this digest</button>
+        <span className="text-xs text-muted">{emailOn ? "Email alerts ON" : "Email pending — free mail key not set (Status page)"}</span>
+        {mailMsg && <span className="text-xs text-muted">{mailMsg}</span>}
+      </div>
       {items.length === 0 && !err && (
         <p className="console-panel mt-6 rounded-2xl p-5 text-sm text-muted">
           No watch topics yet — add one from the bell on the home page and
