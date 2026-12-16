@@ -62,7 +62,7 @@ export default function Benchmark() {
 
   return (
     <div className="backdrop relative min-h-screen">
-      <div className="relative z-10 mx-auto w-full max-w-4xl px-5 pb-16">
+      <div className="relative z-10 mx-auto w-full max-w-4xl px-3 pb-16 sm:px-5">
         <header className="console-panel sticky top-3 z-30 mt-3 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
           <a href="/" className="flex min-w-0 shrink-0 cursor-pointer items-center gap-3 rounded-xl transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" aria-label="QuadAgent — go to landing page" title="QuadAgent home">
             <img src="/logo.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
