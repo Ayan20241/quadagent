@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "./theme";
 import AuthPanel, { useSession } from "./AuthPanel";
+import WatchPanel from "./WatchPanel";
 import JobPanel from "./JobPanel";
 import {
   followUp,
@@ -102,6 +103,7 @@ function TrustRing({ score }: { score: number }) {
 export default function App() {
   const [question, setQuestion] = useState("");
   const [demo, setDemo] = useState(false);
+  const [watchAdd, setWatchAdd] = useState<{ question: string; nonce: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("ask");
   const [activeNode, setActiveNode] = useState<string>("");
   const [doneNodes, setDoneNodes] = useState<Set<string>>(new Set());
@@ -529,6 +531,8 @@ export default function App() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-line/70 bg-bg/40 p-1 sm:gap-1">
+            <WatchPanel demo={demo} addRequest={watchAdd} />
+            <span className="h-5 w-px bg-line/70" aria-hidden />
             <AuthPanel session={session} setSession={setSession} />
             <span className="h-5 w-px bg-line/70" aria-hidden />
             <ThemeToggle className="flex h-8 shrink-0 items-center gap-2 rounded-full px-2 text-xs font-semibold whitespace-nowrap text-muted transition hover:bg-accent/12 hover:text-accent sm:px-3" />
@@ -970,6 +974,13 @@ export default function App() {
                       Share link
                     </button>
                   )}
+                  <button
+                    onClick={() => setWatchAdd({ question: result.question, nonce: Date.now() })}
+                    title="Auto-check this question on a schedule and alert when verified claims change"
+                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                  >
+                    Watch this question
+                  </button>
                   {canShare && session && (
                     <label className="flex items-center gap-1.5 text-xs text-muted" title="Public links open for anyone; private reports stay in My reports">
                       <input type="checkbox" checked={sharePublic} onChange={(e) => setSharePublic(e.target.checked)} className="h-3.5 w-3.5 accent-(--color-accent)" />

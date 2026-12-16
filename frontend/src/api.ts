@@ -259,3 +259,60 @@ export async function jobStatus(id: string): Promise<JobState> {
 export async function cancelJob(id: string): Promise<void> {
   await fetch(`${API_BASE}/jobs/${id}`, { method: "DELETE" });
 }
+
+export interface WatchDiff {
+  added: string[];
+  removed: string[];
+  changed_count: number;
+  baseline: boolean;
+}
+
+export interface WatchTopic {
+  id: string;
+  question: string;
+  created_at: string | null;
+  last_checked: string | null;
+  alert: boolean;
+  seen: boolean;
+  diff: WatchDiff;
+  claims: string[];
+  claim_count: number;
+}
+
+async function watchFetch(path: string, init?: RequestInit) {
+  const resp = await fetch(`${API_BASE}${path}`, init);
+  if (!resp.ok) {
+    const data = await resp.json().catch(() => ({}));
+    throw new Error(data.detail ?? `Watch request failed (${resp.status})`);
+  }
+  return resp.json();
+}
+
+export async function listWatch(): Promise<{ topics: WatchTopic[]; alerts: number; persistent: boolean }> {
+  return watchFetch("/watch");
+}
+
+export async function addWatch(question: string): Promise<WatchTopic> {
+  const data = await watchFetch("/watch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  return data.topic as WatchTopic;
+}
+
+export async function checkWatch(id: string, demo: boolean): Promise<{ changed: boolean; baseline: boolean; alert: boolean; added: string[]; removed: string[] }> {
+  return watchFetch(`/watch/${id}/check?demo=${demo}`, { method: "POST" });
+}
+
+export async function checkAllWatch(demo: boolean): Promise<{ checked: number; alerts: number }> {
+  return watchFetch(`/watch/check-all?demo=${demo}`, { method: "POST" });
+}
+
+export async function markWatchSeen(id: string): Promise<void> {
+  await watchFetch(`/watch/${id}/seen`, { method: "POST" });
+}
+
+export async function deleteWatch(id: string): Promise<void> {
+  await watchFetch(`/watch/${id}`, { method: "DELETE" });
+}
