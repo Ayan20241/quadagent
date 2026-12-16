@@ -114,6 +114,25 @@ partial, never dressed up. Ablation arms (`no-critic`, `single-judge`,
   structured request logging; live panel on the benchmark page
 - **Dark/light themes, Claim Courtroom UI, Trust Score, verification
   replay, PDF/Word/Markdown export, follow-up window**
+- **Watch automation** — per-topic timers (6h/daily/2-day/weekly),
+  claim-diff alerts (bell badge), View answer, email alerts code-ready
+  ([docs/EMAIL_ALERTS.md](docs/EMAIL_ALERTS.md)), scheduled
+  [research digest](https://quadagent.vercel.app/digest)
+- **Compare mode** — two topics side-by-side verified +
+  [claim comparison table](https://quadagent.vercel.app/compare)
+- **Deep research mode** — ~2× budgets (sub-questions/sources/claims)
+  with quota warning; **report templates** (market brief / exam notes /
+  news summary)
+- **Multi-document + image OCR** — attach up to 6 PDFs/texts/images,
+  per-document source badges, cross-check claims between documents;
+  image/chart text extracted free client-side (tesseract.js)
+- **Citation graph** — SVG claims↔sources map; **voice ask** +
+  **read report aloud** (browser speech, free)
+- **Public gallery** — opt-in publish on share
+  ([/gallery](https://quadagent.vercel.app/gallery));
+  **embed widget** ([/embed](https://quadagent.vercel.app/embed) +
+  iframe snippet); **API keys UI**
+  ([/api-keys](https://quadagent.vercel.app/api-keys), hashed, shown once)
 - **Load-tested** — 73.7 req/s demo pipeline, 0 errors
   ([measured numbers](docs/LOAD_TEST.md))
 

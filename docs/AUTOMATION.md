@@ -92,3 +92,20 @@ Alerts surface **in-app**: bell badge count, alert banner, per-topic
 "N claims changed" chip, added/removed diff view, Mark seen.
 Email/push alerts are not built — they need a mail provider key
 (another account step); the diff payload is already structured for it.
+
+
+## Email alerts + digest (2026-12-16 mega-build)
+- Claim-change emails: code-ready, OFF until a free Resend/SMTP key is
+  set — exact steps in [EMAIL_ALERTS.md](EMAIL_ALERTS.md).
+- `GET /digest` + [/digest](https://quadagent.vercel.app/digest) page:
+  latest verified answer per watch topic. `POST /digest/send`
+  (cron-secret) emails it once mail is configured.
+- Benchmark auto-chunks: [benchmark-workflow.yml](benchmark-workflow.yml)
+  — paste into `.github/workflows/benchmark.yml` + add GROQ/TAVILY
+  secrets (workflow scope, same as CI activation). Until then the
+  Assistant cron advances chunks quota-paced.
+
+## Paid items — Maalik's decisions only (not done)
+- Chrome Web Store listing: $5 one-time developer account.
+- Custom domain: registrar cost. Neither is required; everything
+  above runs at zero cost.
