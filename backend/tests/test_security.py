@@ -183,3 +183,16 @@ def test_shared_private_owner_only(monkeypatch):
 def test_share_defaults_private():
     from app.main import ShareRequest
     assert ShareRequest(result={"question": "q"}).is_public is False
+
+
+def test_upload_validation_local_mode(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    c = TestClient(app, raise_server_exceptions=False)
+    assert c.post("/upload", files={"file": ("x.exe", b"MZ", "application/octet-stream")}).status_code == 415
+    assert c.post("/upload", files={"file": ("x.pdf", b"not a pdf", "application/pdf")}).status_code == 415
+    assert c.post("/upload", files={"file": ("x.txt", b"hi", "application/pdf")}).status_code == 415
+    ok = c.post("/upload", files={"file": ("x.txt", b"hello world text", "text/plain")})
+    assert ok.status_code == 200 and "hello" in ok.json()["text"]

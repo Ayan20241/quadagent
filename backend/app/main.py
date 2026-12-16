@@ -291,29 +291,56 @@ def translate(req: TranslateRequest, request: Request) -> dict:
     return {"translations": [str(x) for x in items], "translated": True}
 
 
+UPLOAD_MAX_BYTES = 10 * 1024 * 1024
+UPLOAD_TYPES = {".pdf": {"application/pdf", "application/octet-stream"},
+                ".txt": {"text/plain", "application/octet-stream"},
+                ".md": {"text/markdown", "text/plain", "application/octet-stream"}}
+
+
 @app.post("/upload")
 async def upload(request: Request, file: UploadFile = File(...)) -> dict:
+    """Extract text from an uploaded PDF/text file. Auth required,
+    streamed with a hard 10 MB cap (aborts mid-stream, never buffers
+    an unbounded body), extension + MIME + magic-byte checked.
+    Nothing is stored server-side."""
     user = require_user(request)
     enforce_named_limit(request, "upload", 20, key=user["id"])
-    """Extract text from an uploaded PDF/text file (max 10 MB). The text
-    is returned to the browser and sent back with the research request —
-    nothing is stored server-side."""
-    data = await file.read()
-    if len(data) > 10 * 1024 * 1024:
-        raise HTTPException(413, "File too large (max 10 MB).")
-    name = file.filename or "document"
+    name = (file.filename or "document").strip()
+    ext = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in UPLOAD_TYPES:
+        raise HTTPException(415, "Only PDF, TXT or MD files are supported.")
+    ctype = (file.content_type or "").split(";")[0].strip().lower()
+    if ctype and ctype not in UPLOAD_TYPES[ext]:
+        raise HTTPException(415, "File type does not match its extension.")
+    chunks, total = [], 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > UPLOAD_MAX_BYTES:
+            raise HTTPException(413, "File too large (max 10 MB).")
+        chunks.append(chunk)
+    data = b"".join(chunks)
     try:
-        if name.lower().endswith(".pdf"):
+        if ext == ".pdf":
+            if not data.startswith(b"%PDF-"):
+                raise HTTPException(415, "That file is not a valid PDF.")
             from app.documents import extract_pdf_text
 
             text = extract_pdf_text(data)
         else:
+            if b"\x00" in data:
+                raise HTTPException(415, "That file is not readable text.")
             text = data.decode("utf-8", errors="ignore")
-    except Exception as exc:
-        raise HTTPException(400, f"Could not read that file: {exc}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("upload extraction failed")
+        raise HTTPException(400, "Could not read that file.")
     if not text.strip():
         raise HTTPException(400, "No readable text found in that file.")
-    return {"title": name, "text": text[:120_000], "chars": len(text)}
+    return {"title": name[:200], "text": text[:120_000], "chars": len(text)}
 
 
 class VerifyRequest(BaseModel):
