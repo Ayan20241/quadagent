@@ -332,6 +332,58 @@ def my_reports(request: Request) -> dict:
 
 class WatchRequest(BaseModel):
     question: str
+    interval_hours: int = 24
+
+
+class WatchTimerRequest(BaseModel):
+    interval_hours: int
+
+
+# Per-topic timer choices (Maalik 2026-12-16). 6h = 4 live runs/day/topic.
+WATCH_INTERVALS = {6: "Every 6 hours", 24: "Daily",
+                   48: "Every 2 days", 168: "Weekly"}
+
+
+def _watch_interval(meta: dict) -> int:
+    try:
+        hours = int(meta.get("interval_hours") or 24)
+    except (TypeError, ValueError):
+        hours = 24
+    return hours if hours in WATCH_INTERVALS else 24
+
+
+def _parse_iso(value):
+    from datetime import datetime, timezone
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _watch_due(topic: dict, now=None) -> bool:
+    """Due = never checked, or next_check_at reached. Legacy topics with
+    no timer fall back to last_checked + interval."""
+    from datetime import datetime, timedelta, timezone
+    now = now or datetime.now(timezone.utc)
+    if not topic.get("last_checked"):
+        return True
+    meta = (topic.get("last_result") or {}).get("_watch") or {}
+    next_at = _parse_iso(meta.get("next_check_at"))
+    if next_at is None:
+        last = _parse_iso(topic.get("last_checked"))
+        if last is None:
+            return True
+        next_at = last + timedelta(hours=_watch_interval(meta))
+    return next_at <= now
+
+
+def _next_check_iso(interval_hours: int, base=None) -> str:
+    from datetime import datetime, timedelta, timezone
+    base = base or datetime.now(timezone.utc)
+    return (base + timedelta(hours=interval_hours)).isoformat()
 
 
 def _watch_summary(topic: dict) -> dict:
@@ -339,6 +391,12 @@ def _watch_summary(topic: dict) -> dict:
     last = topic.get("last_result") or {}
     meta = last.get("_watch") or {}
     claims = [c.get("text", "") for c in last.get("claims", [])]
+    interval = _watch_interval(meta)
+    next_at = meta.get("next_check_at")
+    if not next_at and topic.get("last_checked"):
+        last_dt = _parse_iso(topic.get("last_checked"))
+        if last_dt:
+            next_at = _next_check_iso(interval, last_dt)
     return {
         "id": topic["id"],
         "question": topic["question"],
@@ -350,6 +408,10 @@ def _watch_summary(topic: dict) -> dict:
                                       "changed_count": 0, "baseline": False},
         "claims": claims,
         "claim_count": len(claims),
+        "interval_hours": interval,
+        "frequency": WATCH_INTERVALS[interval],
+        "next_check_at": next_at,
+        "due": _watch_due(topic),
     }
 
 
@@ -374,8 +436,11 @@ def _check_topic(topic: dict, demo: bool) -> dict:
     diff = {"added": added, "removed": removed,
             "changed_count": len(added) + len(removed),
             "baseline": baseline}
+    prev_meta = previous.get("_watch") or {}
+    interval = _watch_interval(prev_meta)
     meta = {"diff": diff, "alert": changed, "seen": not changed,
-            "mode": mode}
+            "mode": mode, "interval_hours": interval,
+            "next_check_at": _next_check_iso(interval)}
     store.update_watch_topic(topic["id"], result.model_dump(), meta=meta)
     metrics.record_run(result.mode, result.stats.seconds,
                        result.verification, stats=result.stats)
@@ -388,6 +453,8 @@ def _check_topic(topic: dict, demo: bool) -> dict:
         "added": added,
         "removed": removed,
         "diff": diff,
+        "interval_hours": interval,
+        "next_check_at": meta["next_check_at"],
         "result": result.model_dump(),
     }
 
@@ -399,8 +466,11 @@ def watch_add(req: WatchRequest) -> dict:
     question = req.question.strip()
     if not question:
         raise HTTPException(400, "Watch question must not be empty.")
+    if req.interval_hours not in WATCH_INTERVALS:
+        raise HTTPException(
+            400, f"interval_hours must be one of {sorted(WATCH_INTERVALS)}.")
     try:
-        topic_id = store.add_watch_topic(question)
+        topic_id = store.add_watch_topic(question, req.interval_hours)
         topic = store.get_watch_topic(topic_id)
         return {"id": topic_id,
                 "topic": _watch_summary(topic) if topic else None,
@@ -424,7 +494,8 @@ def watch_list() -> dict:
 
 @app.post("/watch/check-all")
 def watch_check_all(request: Request, demo: bool = False) -> dict:
-    """Scheduler entry point: re-check every watch topic (capped), diff
+    """Scheduler entry point: re-check DUE watch topics only (per-topic
+    timer; never-checked counts as due), capped, diff
     claims, raise alerts on change. Protect with QUADAGENT_CRON_SECRET
     (header X-Cron-Secret); unset = allowed but rate-limited.
     See docs/AUTOMATION.md."""
@@ -444,8 +515,9 @@ def watch_check_all(request: Request, demo: bool = False) -> dict:
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
     cap = int(os.getenv("QUADAGENT_WATCH_MAX", "10"))
+    due = [t for t in topics if _watch_due(t)]
     results = []
-    for topic in topics[:cap]:
+    for topic in due[:cap]:
         try:
             checked = _check_topic(topic, demo)
             results.append({k: checked[k] for k in
@@ -458,7 +530,8 @@ def watch_check_all(request: Request, demo: bool = False) -> dict:
                             "changed": False, "alert": False,
                             "error": str(exc)[:200]})
     return {"checked": len(results),
-            "skipped": max(0, len(topics) - cap),
+            "skipped": max(0, len(due) - cap),
+            "skipped_not_due": len(topics) - len(due),
             "alerts": sum(1 for r in results if r.get("alert")),
             "results": results}
 
@@ -475,6 +548,31 @@ def watch_check(topic_id: str, demo: bool = False) -> dict:
         return _check_topic(topic, demo)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
+
+
+@app.patch("/watch/{topic_id}/timer")
+def watch_timer(topic_id: str, req: WatchTimerRequest) -> dict:
+    """Edit a topic's timer. Next check = last_checked + new interval
+    (never checked stays due immediately)."""
+    from app import store
+
+    if req.interval_hours not in WATCH_INTERVALS:
+        raise HTTPException(
+            400, f"interval_hours must be one of {sorted(WATCH_INTERVALS)}.")
+    topic = store.get_watch_topic(topic_id)
+    if not topic:
+        raise HTTPException(404, "Watch topic not found.")
+    last_dt = _parse_iso(topic.get("last_checked"))
+    next_at = (_next_check_iso(req.interval_hours, last_dt)
+               if last_dt else None)
+    try:
+        store.update_watch_meta(topic_id, {
+            "interval_hours": req.interval_hours,
+            "next_check_at": next_at})
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
+    topic = store.get_watch_topic(topic_id)
+    return {"ok": True, "topic": _watch_summary(topic) if topic else None}
 
 
 @app.post("/watch/{topic_id}/seen")

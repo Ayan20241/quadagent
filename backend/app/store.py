@@ -113,18 +113,24 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def add_watch_topic(question: str) -> str:
+def add_watch_topic(question: str, interval_hours: int = 24) -> str:
     topic_id = secrets.token_urlsafe(9)
+    # Timer lives in last_result._watch (jsonb) — no schema migration.
+    # next_check_at None = never checked = due on the next sweep.
+    initial = {"_watch": {"interval_hours": interval_hours,
+                          "next_check_at": None,
+                          "alert": False, "seen": True}}
     if not enabled():
         _memory_watch[topic_id] = {
-            "id": topic_id, "question": question, "last_result": None,
+            "id": topic_id, "question": question, "last_result": initial,
             "last_checked": None, "created_at": _now_iso(),
         }
         return topic_id
     with _client() as client:
         resp = client.post(
             "/watch_topics",
-            json={"id": topic_id, "question": question},
+            json={"id": topic_id, "question": question,
+                  "last_result": initial},
             headers={"Prefer": "return=minimal"},
         )
         _check(resp)
@@ -181,6 +187,31 @@ def mark_watch_seen(topic_id: str) -> bool:
     last = dict(topic.get("last_result") or {})
     meta = dict(last.get("_watch") or {})
     meta.update(alert=False, seen=True)
+    last["_watch"] = meta
+    if not enabled():
+        row = _memory_watch.get(topic_id)
+        if row is not None:
+            row["last_result"] = last
+        return True
+    with _client() as client:
+        resp = client.patch(
+            "/watch_topics",
+            params={"id": f"eq.{topic_id}"},
+            json={"last_result": last},
+            headers={"Prefer": "return=minimal"},
+        )
+        _check(resp)
+    return True
+
+
+def update_watch_meta(topic_id: str, updates: dict) -> bool:
+    """Patch keys inside last_result._watch without touching the result."""
+    topic = get_watch_topic(topic_id)
+    if not topic:
+        return False
+    last = dict(topic.get("last_result") or {})
+    meta = dict(last.get("_watch") or {})
+    meta.update(updates)
     last["_watch"] = meta
     if not enabled():
         row = _memory_watch.get(topic_id)

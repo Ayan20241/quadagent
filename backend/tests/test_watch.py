@@ -105,3 +105,57 @@ def test_watch_check_all_cron_secret(monkeypatch):
 def test_watch_empty_question_rejected():
     client = TestClient(app)
     assert client.post("/watch", json={"question": "  "}).status_code == 400
+
+
+def test_watch_timer_due_logic_and_edit():
+    client = TestClient(app)
+    resp = client.post("/watch", json={"question": "Gold rate today?",
+                                       "interval_hours": 6})
+    assert resp.status_code == 200
+    topic = resp.json()["topic"]
+    assert topic["interval_hours"] == 6
+    assert topic["frequency"] == "Every 6 hours"
+    assert topic["due"] is True  # never checked
+    topic_id = topic["id"]
+
+    # Manual check ignores timer and resets next_check_at ~6h out.
+    checked = client.post(f"/watch/{topic_id}/check?demo=true").json()
+    assert checked["interval_hours"] == 6
+    assert checked["next_check_at"]
+    topic = client.get("/watch").json()["topics"][0]
+    assert topic["due"] is False
+    assert topic["next_check_at"] == checked["next_check_at"]
+
+    # Sweep skips not-due topics.
+    sweep = client.post("/watch/check-all?demo=true").json()
+    assert sweep["checked"] == 0
+    assert sweep["skipped_not_due"] == 1
+
+    # Editing timer to weekly pushes next check out; summary reflects it.
+    edited = client.patch(f"/watch/{topic_id}/timer",
+                          json={"interval_hours": 168}).json()
+    assert edited["topic"]["frequency"] == "Weekly"
+    assert edited["topic"]["next_check_at"] > topic["next_check_at"]
+    assert edited["topic"]["due"] is False
+
+    # Simulate timer expiring: sweep picks it up again.
+    row = store._memory_watch[topic_id]
+    row["last_result"]["_watch"]["next_check_at"] = "2020-01-01T00:00:00+00:00"
+    assert client.get("/watch").json()["topics"][0]["due"] is True
+    sweep = client.post("/watch/check-all?demo=true").json()
+    assert sweep["checked"] == 1
+    assert sweep["skipped_not_due"] == 0
+
+
+def test_watch_timer_validation_and_default():
+    client = TestClient(app)
+    assert client.post("/watch", json={"question": "Q?",
+                                       "interval_hours": 3}).status_code == 400
+    topic_id = _add(client)  # default daily
+    topic = client.get("/watch").json()["topics"][0]
+    assert topic["interval_hours"] == 24
+    assert topic["frequency"] == "Daily"
+    assert client.patch(f"/watch/{topic_id}/timer",
+                        json={"interval_hours": 99}).status_code == 400
+    assert client.patch("/watch/nope/timer",
+                        json={"interval_hours": 24}).status_code == 404
