@@ -6,10 +6,11 @@ import Metrics from "./Metrics";
 import Digest from "./Digest";
 import Compare from "./Compare";
 import Gallery from "./Gallery";
+import Embed from "./Embed";
 import "./index.css";
 
 const path = window.location.pathname;
-const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : path.startsWith("/gallery") ? Gallery : App;
+const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : path.startsWith("/gallery") ? Gallery : path.startsWith("/embed") ? Embed : App;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
