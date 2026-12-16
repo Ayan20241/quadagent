@@ -207,12 +207,6 @@ body {
   body { background: #fff !important; color: #111318; }
   .backdrop::before, .backdrop::after { display: none !important; }
   .console-panel, .glass { box-shadow: none !important; backdrop-filter: none; }
-  .dropdown-panel {
-  background: var(--dropdown-bg);
-  border: 1px solid var(--dropdown-border);
-  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.75), 0 4px 16px rgba(0, 0, 0, 0.35);
-  backdrop-filter: none;
-}
 .terminal { border: 1px solid #d8d2c2; }
   html[data-theme="light"] .terminal {
     --color-ink: #111318;
@@ -265,6 +259,14 @@ body {
 }
 .console-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 14px; }
 .console-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 14px; }
+/* Floating dropdowns/menus: fully opaque, no see-through (Maalik 2026-12-16) */
+.dropdown-panel {
+  background: var(--dropdown-bg);
+  border: 1px solid var(--dropdown-border);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.75), 0 4px 16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 }
 .terminal {
   background:
