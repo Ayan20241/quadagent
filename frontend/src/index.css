@@ -378,3 +378,60 @@ textarea {
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* ── Mobile interactivity (Maalik 2026-12-16: "not interactive on phone") ── */
+button, a, label, select, input, [role="button"], [role="menuitem"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:active, a:active, label:active {
+  transform: scale(0.98);
+}
+@media (max-width: 767px) {
+  /* iOS Safari auto-zooms inputs under 16px — prevent it everywhere */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+  /* 44px minimum touch targets (Apple HIG / Material) */
+  button, select, [role="menuitem"] {
+    min-height: 44px;
+  }
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="file"]) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  footer a {
+    display: inline-block;
+    padding: 10px 4px;
+  }
+  /* Dropdowns become full-width sheets pinned under the header —
+     never off-screen, always scrollable */
+  .dropdown-panel {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    top: calc(env(safe-area-inset-top, 0px) + 84px) !important;
+    width: auto !important;
+    max-height: calc(100dvh - 100px) !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Tables scroll sideways instead of crushing */
+  table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Logs/code wrap instead of overflowing */
+  pre, .terminal {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  /* Long words/URLs in claims and sources never break layout */
+  p, li, h1, h2, h3 {
+    overflow-wrap: break-word;
+  }
+}
