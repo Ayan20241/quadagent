@@ -1573,6 +1573,7 @@ export default function App() {
             <a href="/api-keys" className="font-semibold text-accent underline-offset-2 hover:underline">API keys</a>{" · "}
             <a href="/api-docs" className="font-semibold text-accent underline-offset-2 hover:underline">API docs</a>{" · "}
             <a href="/embed" className="font-semibold text-accent underline-offset-2 hover:underline">Embed</a>{" · "}
+            <a href="/extension" className="font-semibold text-accent underline-offset-2 hover:underline">Extension</a>{" · "}
             <a href="/gallery" className="font-semibold text-accent underline-offset-2 hover:underline">Gallery</a>{" · "}
             <a href="/verify" className="font-semibold text-accent underline-offset-2 hover:underline">Verify a claim</a>{" · "}
             <a href="/compare" className="font-semibold text-accent underline-offset-2 hover:underline">Compare</a>{" · "}
