@@ -355,3 +355,26 @@ textarea {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* Slim modern scrollbars (Maalik 2026-12-16) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
