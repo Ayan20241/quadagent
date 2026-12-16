@@ -235,6 +235,9 @@ body {
   background-attachment: fixed;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
+/* In @layer components so Tailwind utilities (absolute/sticky/z-*) win over
+   these defaults — unlayered CSS would override them and break dropdowns. */
+@layer components {
 .console-panel {
   position: relative;
   background: var(--panel-bg);
@@ -252,6 +255,7 @@ body {
 }
 .console-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 14px; }
 .console-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 14px; }
+}
 .terminal {
   background:
     repeating-linear-gradient(0deg, var(--term-scan) 0 1px, transparent 1px 3px),
