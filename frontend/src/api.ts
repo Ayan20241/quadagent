@@ -150,11 +150,12 @@ export async function followUp(
 export async function translateClaims(
   texts: string[],
   demo: boolean,
+  target = "Hindi",
 ): Promise<string[]> {
   const resp = await fetch(`${API_BASE}/translate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ texts, target: "Hindi", demo }),
+    body: JSON.stringify({ texts, target, demo }),
   });
   if (!resp.ok) throw new Error(`Backend returned ${resp.status}`);
   const data = (await resp.json()) as { translations: string[] };
@@ -342,4 +343,17 @@ export async function getWatchReport(id: string): Promise<{ topic: WatchTopic; r
 
 export async function deleteWatch(id: string): Promise<void> {
   await watchFetch(`/watch/${id}`, { method: "DELETE" });
+}
+
+export interface Health { status: string; live_ready: boolean; persistence: boolean }
+export interface Features { shareable_links: boolean; watch_topics: boolean; pgvector: boolean; embeddings: string; accounts: boolean; email_alerts: boolean; redis_cache: boolean }
+export async function getHealth(): Promise<Health> {
+  const r = await fetch(`${API_BASE}/health`); if (!r.ok) throw new Error(String(r.status)); return r.json();
+}
+export async function getFeatures(): Promise<Features> {
+  const r = await fetch(`${API_BASE}/features`); if (!r.ok) throw new Error(String(r.status)); return r.json();
+}
+export async function sendDigest(): Promise<{ sent: boolean; reason?: string }> {
+  const r = await fetch(`${API_BASE}/digest/send`, { method: "POST" });
+  if (!r.ok) throw new Error(`Digest send failed (${r.status})`); return r.json();
 }
