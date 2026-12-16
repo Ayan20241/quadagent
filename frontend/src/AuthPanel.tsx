@@ -25,7 +25,8 @@ export default function AuthPanel({ session, setSession }: {
         className="flex h-8 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap text-muted transition hover:bg-accent/12 hover:text-accent sm:px-3">
         {session ? (<><span className="hidden min-[480px]:inline">My reports</span><span className="min-[480px]:hidden">Reports</span></>) : "Sign in"}
       </button>
-      {open && (
+      {open && (<>
+        <div className="fixed inset-0 z-40 bg-black/50 sm:hidden" onClick={() => setOpen(false)} aria-hidden />
         <div role="dialog" aria-label="Account" className="console-panel dropdown-panel absolute top-[calc(100%+10px)] right-0 z-50 block max-h-[calc(100dvh-6rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-4 text-left shadow-xl">
           {!authConfigured && <span className="block text-xs leading-5 text-muted">
             Accounts setup pending — 2-minute guide in <span className="font-mono">docs/AUTH_SETUP.md</span>.
@@ -58,7 +59,9 @@ export default function AuthPanel({ session, setSession }: {
               onClick={() => { signOut(); setSession(null); }}>Sign out</button>
           </>)}
           {msg && !session && <span className="mt-2 block text-xs text-muted">{msg}</span>}
-        </div>)}
+          <button onClick={() => setOpen(false)} aria-label="Close account panel"
+            className="mt-3 w-full rounded-xl border border-line px-3 py-2 text-sm font-semibold text-muted sm:hidden">Close</button>
+        </div></>)}
     </div>
   );
 }
