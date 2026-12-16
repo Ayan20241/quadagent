@@ -3,6 +3,7 @@ import { ThemeToggle } from "./theme";
 import AuthPanel, { useSession } from "./AuthPanel";
 import WatchPanel from "./WatchPanel";
 import JobPanel from "./JobPanel";
+import { CitationGraph, VoiceButton, ReadAloud } from "./Extras";
 import {
   followUp,
   loadSharedReport,
@@ -616,6 +617,7 @@ export default function App() {
                 aria-label="Research question"
                 className="min-w-0 flex-1 appearance-none border-none bg-transparent px-1 py-2.5 text-base text-ink shadow-none outline-none ring-0 placeholder:text-muted focus:border-none focus:outline-none focus:ring-0"
               />
+              <VoiceButton onText={(t) => setQuestion(t)} />
               <kbd className="hidden rounded-md border border-line px-2 py-0.5 text-xs text-muted md:block">/</kbd>
               <button
                 onClick={() => run(question)}
@@ -1083,6 +1085,9 @@ export default function App() {
                   {result.summary}
                 </p>
               )}
+
+              <div className="mt-4"><ReadAloud result={result} /></div>
+              <CitationGraph result={result} />
 
               {/* Trust console */}
               <div className="console-panel mt-6 flex flex-wrap items-center gap-5 rounded-2xl p-5">
