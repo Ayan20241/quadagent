@@ -55,8 +55,12 @@ export default function WatchPanel({ demo, addRequest, onViewReport }: {
       setTopics(data.topics);
       setAlerts(data.alerts);
       setPersistent(data.persistent);
-    } catch {
-      /* backend asleep/unreachable — badge stays as-is */
+    } catch (e) {
+      if (e instanceof Error && e.message.includes("Sign in")) {
+        setMsg("Sign in to use watch topics — they are private to your account.");
+        setTopics([]); setAlerts(0);
+      }
+      /* else backend asleep/unreachable — badge stays as-is */
     }
   }, []);
 

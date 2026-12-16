@@ -59,6 +59,21 @@ const API_BASE =
   (import.meta.env.VITE_API_BASE as string | undefined) ??
   "http://localhost:8000";
 
+/** Bearer header for private endpoints (watch/upload/translate/share/
+ * digest/jobs/metrics). Session lives in localStorage (auth.ts). */
+export function authHeaders(): Record<string, string> {
+  try {
+    const s = JSON.parse(localStorage.getItem("quadagent-session") ?? "null");
+    return s?.access_token ? { Authorization: `Bearer ${s.access_token}` } : {};
+  } catch { return {}; }
+}
+
+async function detailError(resp: Response, fallback: string): Promise<Error> {
+  const data = await resp.json().catch(() => ({}));
+  if (resp.status === 401) return new Error("Sign in required for this feature.");
+  return new Error(data.detail ?? `${fallback} (${resp.status})`);
+}
+
 export interface DocumentInput {
   text: string;
   title: string;
@@ -71,11 +86,8 @@ export async function uploadDocument(
 ): Promise<{ title: string; text: string }> {
   const form = new FormData();
   form.append("file", file);
-  const resp = await fetch(`${API_BASE}/upload`, { method: "POST", body: form });
-  if (!resp.ok) {
-    const data = await resp.json().catch(() => ({}));
-    throw new Error(data.detail ?? `Upload failed (${resp.status})`);
-  }
+  const resp = await fetch(`${API_BASE}/upload`, { method: "POST", body: form, headers: authHeaders() });
+  if (!resp.ok) throw await detailError(resp, "Upload failed");
   return resp.json();
 }
 
@@ -154,10 +166,10 @@ export async function translateClaims(
 ): Promise<string[]> {
   const resp = await fetch(`${API_BASE}/translate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ texts, target, demo }),
   });
-  if (!resp.ok) throw new Error(`Backend returned ${resp.status}`);
+  if (!resp.ok) throw await detailError(resp, "Translate failed");
   const data = (await resp.json()) as { translations: string[] };
   return data.translations;
 }
@@ -234,16 +246,16 @@ export async function persistenceEnabled(): Promise<boolean> {
 export async function shareReport(result: ResearchResult, isPublic = true, token?: string, gallery = false): Promise<string> {
   const resp = await fetch(`${API_BASE}/share`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : authHeaders()) },
     body: JSON.stringify({ result, is_public: isPublic, gallery }),
   });
-  if (!resp.ok) throw new Error(`Share failed (${resp.status})`);
+  if (!resp.ok) throw await detailError(resp, "Share failed");
   const data = await resp.json();
   return `${window.location.origin}${data.path}`;
 }
 
 export async function loadSharedReport(id: string): Promise<ResearchResult> {
-  const resp = await fetch(`${API_BASE}/shared/${id}`);
+  const resp = await fetch(`${API_BASE}/shared/${id}`, { headers: authHeaders() });
   if (!resp.ok) throw new Error(`Report not found (${resp.status})`);
   const row = await resp.json();
   return row.payload as ResearchResult;
@@ -251,18 +263,18 @@ export async function loadSharedReport(id: string): Promise<ResearchResult> {
 
 export interface JobState { id: string; status: string; progress: string[]; result: ResearchResult | null; error: string; attempts: number }
 export async function createJob(question: string, demo: boolean): Promise<string> {
-  const r = await fetch(`${API_BASE}/jobs`, { method: "POST", headers: { "Content-Type": "application/json" },
+  const r = await fetch(`${API_BASE}/jobs`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
     body: JSON.stringify({ question, demo }) });
   if (!r.ok) throw new Error(`Queue failed (${r.status})`);
   return (await r.json()).job_id;
 }
 export async function jobStatus(id: string): Promise<JobState> {
-  const r = await fetch(`${API_BASE}/jobs/${id}`);
+  const r = await fetch(`${API_BASE}/jobs/${id}`, { headers: authHeaders() });
   if (!r.ok) throw new Error(`Job lookup failed (${r.status})`);
   return r.json();
 }
 export async function cancelJob(id: string): Promise<void> {
-  await fetch(`${API_BASE}/jobs/${id}`, { method: "DELETE" });
+  await fetch(`${API_BASE}/jobs/${id}`, { method: "DELETE", headers: authHeaders() });
 }
 
 export interface WatchDiff {
@@ -296,7 +308,10 @@ export const WATCH_FREQUENCIES = [
 ];
 
 async function watchFetch(path: string, init?: RequestInit) {
-  const resp = await fetch(`${API_BASE}${path}`, init);
+  const resp = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: { ...(init?.headers as Record<string, string> | undefined), ...authHeaders() },
+  });
   if (!resp.ok) {
     const data = await resp.json().catch(() => ({}));
     throw new Error(data.detail ?? `Watch request failed (${resp.status})`);
@@ -354,6 +369,6 @@ export async function getFeatures(): Promise<Features> {
   const r = await fetch(`${API_BASE}/features`); if (!r.ok) throw new Error(String(r.status)); return r.json();
 }
 export async function sendDigest(): Promise<{ sent: boolean; reason?: string }> {
-  const r = await fetch(`${API_BASE}/digest/send`, { method: "POST" });
+  const r = await fetch(`${API_BASE}/digest/send`, { method: "POST", headers: authHeaders() });
   if (!r.ok) throw new Error(`Digest send failed (${r.status})`); return r.json();
 }

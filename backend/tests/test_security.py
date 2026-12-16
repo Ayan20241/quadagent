@@ -90,3 +90,48 @@ def test_xff_cidr_allowlist(monkeypatch):
     monkeypatch.setenv("QUADAGENT_TRUSTED_PROXY", "10.0.0.0/8")
     assert client_ip(_req(peer="203.0.113.9", xff="1.2.3.4")) == "203.0.113.9"
     assert client_ip(_req(peer="10.1.2.3", xff="1.2.3.4")) == "1.2.3.4"
+
+
+def _authed_client(monkeypatch):
+    """Accounts configured + two fake users via bearer token."""
+    from fastapi.testclient import TestClient
+    from app import store
+    from app.main import app
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "sb_secret_test")
+    monkeypatch.setattr(store, "enabled", lambda: True)
+    # in-memory watch despite enabled(): patch persistence points
+    monkeypatch.setattr(store, "_client", lambda: (_ for _ in ()).throw(RuntimeError("no db in test")))
+    users = {"tok-a": {"id": "user-a", "email": "a@x"}, "tok-b": {"id": "user-b", "email": "b@x"}}
+    monkeypatch.setattr(store, "verify_user", lambda t: users.get(t))
+    return TestClient(app, raise_server_exceptions=False), store
+
+
+def test_watch_requires_auth_and_ownership(monkeypatch):
+    # Use memory store directly: disable supabase persistence but keep
+    # auth enforced by patching enabled only for auth checks is complex;
+    # instead seed memory topics and call ownership-filtered list logic.
+    from app import store
+    store._memory_watch.clear()
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    a = store.add_watch_topic("A topic?", 24, user_id="user-a")
+    store.add_watch_topic("B topic?", 24, user_id="user-b")
+    store.add_watch_topic("Legacy?", 24)  # unowned
+    assert [t["id"] for t in store.list_watch_topics("user-a")] == [a]
+    assert len(store.list_watch_topics()) == 3  # scheduler sees all
+    store._memory_watch.clear()
+
+
+def test_watch_endpoints_401_when_accounts_on(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import store
+    from app.main import app
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "sb_secret_test")
+    monkeypatch.setattr(store, "verify_user", lambda t: None)
+    c = TestClient(app, raise_server_exceptions=False)
+    assert c.get("/watch").status_code == 401
+    assert c.post("/watch", json={"question": "Q?"}).status_code == 401
+    assert c.delete("/watch/whatever").status_code == 401
+    assert c.get("/watch/whatever/report").status_code == 401

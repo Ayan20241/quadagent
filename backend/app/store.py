@@ -113,7 +113,8 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def add_watch_topic(question: str, interval_hours: int = 24) -> str:
+def add_watch_topic(question: str, interval_hours: int = 24,
+                    user_id: str | None = None) -> str:
     topic_id = secrets.token_urlsafe(9)
     # Timer lives in last_result._watch (jsonb) — no schema migration.
     # next_check_at None = never checked = due on the next sweep.
@@ -124,27 +125,42 @@ def add_watch_topic(question: str, interval_hours: int = 24) -> str:
         _memory_watch[topic_id] = {
             "id": topic_id, "question": question, "last_result": initial,
             "last_checked": None, "created_at": _now_iso(),
+            "user_id": user_id,
         }
         return topic_id
     with _client() as client:
-        resp = client.post(
-            "/watch_topics",
-            json={"id": topic_id, "question": question,
-                  "last_result": initial},
-            headers={"Prefer": "return=minimal"},
-        )
+        row = {"id": topic_id, "question": question, "last_result": initial}
+        if user_id:
+            row["user_id"] = user_id
+        resp = client.post("/watch_topics", json=row,
+                           headers={"Prefer": "return=minimal"})
+        if resp.status_code >= 400 and user_id:
+            # user_id column not migrated: fail loudly with the fix,
+            # never silently save an unowned (invisible) topic.
+            raise StoreError(
+                "watch_topics.user_id column missing — run the SQL in "
+                "docs/SUPABASE_SETUP.md (security migration), then retry.")
         _check(resp)
     return topic_id
 
 
-def list_watch_topics() -> list[dict]:
+def list_watch_topics(user_id: str | None = None) -> list[dict]:
+    """All topics (user_id=None, scheduler/internal) or one owner's.
+    Legacy topics with no user_id belong to nobody: hidden from every
+    user list (not deleted) until claimed via the SQL in
+    docs/SUPABASE_SETUP.md. Filtering in Python keeps this working
+    before the user_id column migration runs."""
     if not enabled():
-        return sorted(_memory_watch.values(),
+        rows = sorted(_memory_watch.values(),
                       key=lambda t: t.get("created_at") or "", reverse=True)
-    with _client() as client:
-        resp = client.get("/watch_topics", params={"select": "*", "order": "created_at.desc"})
-        _check(resp)
-        return resp.json()
+    else:
+        with _client() as client:
+            resp = client.get("/watch_topics", params={"select": "*", "order": "created_at.desc"})
+            _check(resp)
+            rows = resp.json()
+    if user_id is None:
+        return rows
+    return [t for t in rows if t.get("user_id") == user_id]
 
 
 def get_watch_topic(topic_id: str) -> dict | None:

@@ -17,7 +17,8 @@ from app.followup import answer_followup
 from app.graph import run_research, stream_research
 from app.llm import FakeLLM, GroqLLM
 from app import metrics
-from app.ratelimit import enforce_rate_limit
+from app.auth import optional_user, require_cron_or_user, require_user
+from app.ratelimit import enforce_named_limit, enforce_rate_limit
 from app.models import Claim, ResearchResult, Source
 from app.search import FakeSearch, TavilySearch
 
@@ -558,9 +559,21 @@ def _check_topic(topic: dict, demo: bool) -> dict:
     }
 
 
-@app.post("/watch")
-def watch_add(req: WatchRequest) -> dict:
+def _owned_topic(topic_id: str, user: dict) -> dict:
+    """Fetch a topic only if `user` owns it. 404 (not 403) for other
+    users' topics so existence/ids are not leaked."""
     from app import store
+    topic = store.get_watch_topic(topic_id)
+    if not topic or topic.get("user_id") != user.get("id"):
+        raise HTTPException(404, "Watch topic not found.")
+    return topic
+
+
+@app.post("/watch")
+def watch_add(req: WatchRequest, request: Request) -> dict:
+    from app import store
+    user = require_user(request)
+    enforce_named_limit(request, "watch_add", 30, key=user["id"])
 
     question = req.question.strip()
     if not question:
@@ -569,7 +582,7 @@ def watch_add(req: WatchRequest) -> dict:
         raise HTTPException(
             400, f"interval_hours must be one of {sorted(WATCH_INTERVALS)}.")
     try:
-        topic_id = store.add_watch_topic(question, req.interval_hours)
+        topic_id = store.add_watch_topic(question, req.interval_hours, user_id=user["id"])
         topic = store.get_watch_topic(topic_id)
         return {"id": topic_id,
                 "topic": _watch_summary(topic) if topic else None,
@@ -579,11 +592,11 @@ def watch_add(req: WatchRequest) -> dict:
 
 
 @app.get("/watch")
-def watch_list() -> dict:
+def watch_list(request: Request) -> dict:
     from app import store
-
+    user = require_user(request)
     try:
-        topics = [_watch_summary(t) for t in store.list_watch_topics()]
+        topics = [_watch_summary(t) for t in store.list_watch_topics(user["id"])]
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
     return {"topics": topics,
@@ -598,17 +611,12 @@ def watch_check_all(request: Request, demo: bool = False) -> dict:
     claims, raise alerts on change. Protect with QUADAGENT_CRON_SECRET
     (header X-Cron-Secret); unset = allowed but rate-limited.
     See docs/AUTOMATION.md."""
-    import hmac
-
     from app import store
 
-    secret = os.getenv("QUADAGENT_CRON_SECRET", "")
-    if secret:
-        provided = request.headers.get("x-cron-secret", "")
-        if not hmac.compare_digest(provided, secret):
-            raise HTTPException(401, "Invalid or missing X-Cron-Secret.")
-    else:
-        enforce_rate_limit(request, demo)
+    # Cron secret or signed-in user only — no unauthenticated sweeps.
+    user = require_cron_or_user(request)
+    enforce_named_limit(request, "watch_check_all", 12,
+                        key=(user or {}).get("id", "cron"))
     try:
         topics = store.list_watch_topics()
     except store.StoreError as exc:
@@ -636,13 +644,12 @@ def watch_check_all(request: Request, demo: bool = False) -> dict:
 
 
 @app.post("/watch/{topic_id}/check")
-def watch_check(topic_id: str, demo: bool = False) -> dict:
+def watch_check(topic_id: str, request: Request, demo: bool = False) -> dict:
     """Re-run a watched question and diff verified claims vs last check."""
     from app import store
-
-    topic = store.get_watch_topic(topic_id)
-    if not topic:
-        raise HTTPException(404, "Watch topic not found.")
+    user = require_user(request)
+    enforce_named_limit(request, "watch_check", 30, key=user["id"])
+    topic = _owned_topic(topic_id, user)
     try:
         return _check_topic(topic, demo)
     except store.StoreError as exc:
@@ -650,17 +657,15 @@ def watch_check(topic_id: str, demo: bool = False) -> dict:
 
 
 @app.patch("/watch/{topic_id}/timer")
-def watch_timer(topic_id: str, req: WatchTimerRequest) -> dict:
+def watch_timer(topic_id: str, req: WatchTimerRequest, request: Request) -> dict:
     """Edit a topic's timer. Next check = last_checked + new interval
     (never checked stays due immediately)."""
     from app import store
-
+    user = require_user(request)
     if req.interval_hours not in WATCH_INTERVALS:
         raise HTTPException(
             400, f"interval_hours must be one of {sorted(WATCH_INTERVALS)}.")
-    topic = store.get_watch_topic(topic_id)
-    if not topic:
-        raise HTTPException(404, "Watch topic not found.")
+    topic = _owned_topic(topic_id, user)
     last_dt = _parse_iso(topic.get("last_checked"))
     next_at = (_next_check_iso(req.interval_hours, last_dt)
                if last_dt else None)
@@ -675,13 +680,10 @@ def watch_timer(topic_id: str, req: WatchTimerRequest) -> dict:
 
 
 @app.get("/watch/{topic_id}/report")
-def watch_report(topic_id: str) -> dict:
+def watch_report(topic_id: str, request: Request) -> dict:
     """Full latest verified report for a watch topic (the answer)."""
-    from app import store
-
-    topic = store.get_watch_topic(topic_id)
-    if not topic:
-        raise HTTPException(404, "Watch topic not found.")
+    user = require_user(request)
+    topic = _owned_topic(topic_id, user)
     last = dict(topic.get("last_result") or {})
     if not last.get("claims") and not last.get("question"):
         raise HTTPException(
@@ -691,9 +693,10 @@ def watch_report(topic_id: str) -> dict:
 
 
 @app.post("/watch/{topic_id}/seen")
-def watch_seen(topic_id: str) -> dict:
+def watch_seen(topic_id: str, request: Request) -> dict:
     from app import store
-
+    user = require_user(request)
+    _owned_topic(topic_id, user)
     try:
         if not store.mark_watch_seen(topic_id):
             raise HTTPException(404, "Watch topic not found.")
@@ -704,9 +707,10 @@ def watch_seen(topic_id: str) -> dict:
 
 
 @app.delete("/watch/{topic_id}")
-def watch_delete(topic_id: str) -> dict:
+def watch_delete(topic_id: str, request: Request) -> dict:
     from app import store
-
+    user = require_user(request)
+    _owned_topic(topic_id, user)
     try:
         if not store.delete_watch_topic(topic_id):
             raise HTTPException(404, "Watch topic not found.")
