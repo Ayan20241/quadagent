@@ -8,7 +8,7 @@ import time
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.cache import CachedSearch, research_cache, research_key
 from app.config import settings
@@ -40,6 +40,15 @@ app = FastAPI(title="QuadAgent", version="0.4.0",
 async def log_requests(request, call_next):
     started = time.time()
     response = await call_next(request)
+    # Security headers. Frame protection everywhere except /embed
+    # (the embed widget is meant to be framed by other sites).
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if not request.url.path.startswith("/embed"):
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
     logger.info("request method=%s path=%s status=%s ms=%d",
                 request.method, request.url.path, response.status_code,
                 int((time.time() - started) * 1000))
@@ -57,20 +66,20 @@ app.add_middleware(
 
 
 class DocumentItem(BaseModel):
-    text: str
-    title: str = "Document"
+    text: str = Field(max_length=120_000)
+    title: str = Field(default="Document", max_length=200)
 
 
 class ResearchRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=2000)
     demo: bool = False
-    document_text: str = ""
-    document_title: str = "Uploaded document"
-    document_url: str = ""
+    document_text: str = Field(default="", max_length=120_000)
+    document_title: str = Field(default="Uploaded document", max_length=200)
+    document_url: str = Field(default="", max_length=2048)
     web_search: bool = True
     deep: bool = False
-    template: str = "standard"
-    documents: list[DocumentItem] = []
+    template: str = Field(default="standard", max_length=50)
+    documents: list[DocumentItem] = Field(default_factory=list, max_length=6)
 
 
 def _document(req: ResearchRequest):
@@ -83,7 +92,11 @@ def _document(req: ResearchRequest):
         try:
             title, text = fetch_url_text(url)
         except Exception as exc:
-            raise HTTPException(400, f"Could not fetch that URL: {exc}")
+            from app.documents import UnsafeURLError
+            if isinstance(exc, UnsafeURLError):
+                raise HTTPException(400, f"Could not fetch that URL: {exc}")
+            logger.exception("document URL fetch failed")
+            raise HTTPException(400, "Could not fetch that URL.")
     sources = []
     if text.strip():
         sources += document_sources(text, title or "Document", url)
@@ -202,6 +215,8 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
                 msg = ("Daily free-tier AI quota reached. Live research "
                        "resumes after the quota resets — Demo mode works "
                        "anytime.")
+            else:
+                msg = "Research failed unexpectedly. Please try again."
             yield f"data: {json.dumps({'type': 'error', 'message': msg})}\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream")
@@ -209,8 +224,8 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
 
 
 class CompareRequest(BaseModel):
-    question_a: str
-    question_b: str
+    question_a: str = Field(min_length=1, max_length=2000)
+    question_b: str = Field(min_length=1, max_length=2000)
     demo: bool = False
     deep: bool = False
 
@@ -238,9 +253,9 @@ def compare(req: CompareRequest, request: Request) -> dict:
     return {"a": a.model_dump(), "b": b.model_dump(), "rows": rows}
 
 class FollowupRequest(BaseModel):
-    question: str
-    claims: list[Claim]
-    sources: list[Source]
+    question: str = Field(min_length=1, max_length=2000)
+    claims: list[Claim] = Field(max_length=50)
+    sources: list[Source] = Field(max_length=50)
     demo: bool = False
 
 
@@ -252,8 +267,8 @@ def followup(req: FollowupRequest, request: Request) -> dict:
 
 
 class TranslateRequest(BaseModel):
-    texts: list[str]
-    target: str = "Hindi"
+    texts: list[str] = Field(min_length=1, max_length=50)
+    target: str = Field(default="Hindi", max_length=50)
     demo: bool = False
 
 
@@ -344,7 +359,7 @@ async def upload(request: Request, file: UploadFile = File(...)) -> dict:
 
 
 class VerifyRequest(BaseModel):
-    statement: str
+    statement: str = Field(min_length=1, max_length=2000)
     demo: bool = False
 
 
@@ -370,7 +385,7 @@ def _key_owner(request: Request) -> str:
 
 
 class ApiKeyRequest(BaseModel):
-    label: str = ""
+    label: str = Field(default="", max_length=60)
 
 
 @app.post("/api-keys")
@@ -438,7 +453,7 @@ def share(req: ShareRequest, request: Request) -> dict:
         report_id = store.save_report(req.result.question, payload,
                                       user_id=user.get("id"), is_public=req.is_public)
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     return {"id": report_id, "path": f"/r/{report_id}"}
 
 
@@ -451,7 +466,7 @@ def shared(report_id: str, request: Request) -> dict:
     try:
         row = store.load_report(report_id)
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     if not row:
         raise HTTPException(404, "Report not found (or private).")
     if row.get("is_public") is True:
@@ -469,7 +484,7 @@ def gallery() -> dict:
     try:
         return {"items": store.list_gallery()}
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
 
 
 @app.get("/my-reports")
@@ -484,12 +499,12 @@ def my_reports(request: Request) -> dict:
 
 
 class WatchRequest(BaseModel):
-    question: str
-    interval_hours: int = 24
+    question: str = Field(min_length=1, max_length=500)
+    interval_hours: int = Field(default=24, ge=1, le=24 * 7)
 
 
 class WatchTimerRequest(BaseModel):
-    interval_hours: int
+    interval_hours: int = Field(ge=1, le=24 * 7)
 
 
 # Per-topic timer choices (Maalik 2026-12-16). 6h = 4 live runs/day/topic.
@@ -646,7 +661,7 @@ def watch_add(req: WatchRequest, request: Request) -> dict:
                 "topic": _watch_summary(topic) if topic else None,
                 "persistent": store.enabled()}
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
 
 
 @app.get("/watch")
@@ -656,7 +671,7 @@ def watch_list(request: Request) -> dict:
     try:
         topics = [_watch_summary(t) for t in store.list_watch_topics(user["id"])]
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     return {"topics": topics,
             "alerts": sum(1 for t in topics if t["alert"]),
             "persistent": store.enabled()}
@@ -678,7 +693,7 @@ def watch_check_all(request: Request, demo: bool = False) -> dict:
     try:
         topics = store.list_watch_topics()
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     cap = int(os.getenv("QUADAGENT_WATCH_MAX", "10"))
     due = [t for t in topics if _watch_due(t)]
     results = []
@@ -693,7 +708,7 @@ def watch_check_all(request: Request, demo: bool = False) -> dict:
             results.append({"id": topic.get("id"),
                             "question": topic.get("question"),
                             "changed": False, "alert": False,
-                            "error": str(exc)[:200]})
+                            "error": "check failed"})
     return {"checked": len(results),
             "skipped": max(0, len(due) - cap),
             "skipped_not_due": len(topics) - len(due),
@@ -711,7 +726,7 @@ def watch_check(topic_id: str, request: Request, demo: bool = False) -> dict:
     try:
         return _check_topic(topic, demo)
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
 
 
 @app.patch("/watch/{topic_id}/timer")
@@ -732,7 +747,7 @@ def watch_timer(topic_id: str, req: WatchTimerRequest, request: Request) -> dict
             "interval_hours": req.interval_hours,
             "next_check_at": next_at})
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     topic = store.get_watch_topic(topic_id)
     return {"ok": True, "topic": _watch_summary(topic) if topic else None}
 
@@ -759,7 +774,7 @@ def watch_seen(topic_id: str, request: Request) -> dict:
         if not store.mark_watch_seen(topic_id):
             raise HTTPException(404, "Watch topic not found.")
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     topic = store.get_watch_topic(topic_id)
     return {"ok": True, "topic": _watch_summary(topic) if topic else None}
 
@@ -773,7 +788,7 @@ def watch_delete(topic_id: str, request: Request) -> dict:
         if not store.delete_watch_topic(topic_id):
             raise HTTPException(404, "Watch topic not found.")
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     return {"ok": True}
 
 
@@ -786,7 +801,7 @@ def _digest_data(user_id: str | None) -> dict:
     try:
         topics = store.list_watch_topics(user_id)
     except store.StoreError as exc:
-        raise HTTPException(502, f"Persistence error: {exc}")
+        logger.exception("persistence error"); raise HTTPException(502, "Persistence is temporarily unavailable.")
     items = []
     for t in topics:
         last = t.get("last_result") or {}

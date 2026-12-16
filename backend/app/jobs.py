@@ -29,7 +29,7 @@ def submit(fn, question: str, retries: int = 1, owner: str = "local") -> str:
                 return
             except Exception as exc:
                 if attempt == retries or "429" in str(exc) or "rate_limit" in str(exc):
-                    with _lock: job["status"] = "error"; job["error"] = str(exc)[:300]
+                    with _lock: job["status"] = "error"; job["error"] = "Job failed. Please try again."
                     return
                 time.sleep(2)
     _pool.submit(work)

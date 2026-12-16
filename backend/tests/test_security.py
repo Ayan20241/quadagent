@@ -196,3 +196,17 @@ def test_upload_validation_local_mode(monkeypatch):
     assert c.post("/upload", files={"file": ("x.txt", b"hi", "application/pdf")}).status_code == 415
     ok = c.post("/upload", files={"file": ("x.txt", b"hello world text", "text/plain")})
     assert ok.status_code == 200 and "hello" in ok.json()["text"]
+
+
+def test_input_validation_and_headers(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    c = TestClient(app, raise_server_exceptions=False)
+    assert c.post("/research", json={"question": "x" * 2001, "demo": True}).status_code == 422
+    assert c.post("/watch", json={"question": "x" * 501}).status_code == 422
+    r = c.get("/health")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
