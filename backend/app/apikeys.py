@@ -32,7 +32,14 @@ def _hashes() -> set[str]:
 _generated: dict[str, dict] = {}
 
 
+MAX_KEYS_PER_USER = int(os.getenv("QUADAGENT_API_KEYS_PER_USER", "5"))
+
+
 def generate_key(owner: str, label: str = "") -> dict:
+    if len(list_keys(owner)) >= MAX_KEYS_PER_USER:
+        raise ValueError(
+            f"API key limit reached ({MAX_KEYS_PER_USER} per user). "
+            "Revoke an old key first.")
     import secrets
     from datetime import datetime, timezone
     plain = "qa_" + secrets.token_urlsafe(24)

@@ -17,6 +17,8 @@ create table if not exists reports (
   id text primary key,
   question text not null,
   payload jsonb not null,
+  user_id uuid,
+  is_public boolean not null default false,
   created_at timestamptz default now()
 );
 
@@ -25,6 +27,7 @@ create table if not exists watch_topics (
   question text not null,
   last_result jsonb,
   last_checked timestamptz,
+  user_id uuid,
   created_at timestamptz default now()
 );
 
@@ -68,3 +71,33 @@ and watch-topic controls automatically.
 `POST /watch/{id}/check` re-runs a watched question and reports claim
 changes. Trigger it weekly from any free scheduler, e.g.
 https://cron-job.org (free) pointing at that URL.
+
+
+## Security migration (existing projects — run once, 2026-12-16)
+
+Private-by-default sharing + per-user watch topics need owner columns.
+Run in SQL Editor:
+
+```sql
+alter table public.reports add column if not exists user_id uuid;
+alter table public.reports add column if not exists is_public boolean not null default false;
+alter table public.watch_topics add column if not exists user_id uuid;
+grant select, insert, update, delete on public.reports to service_role;
+grant select, insert, update, delete on public.watch_topics to service_role;
+
+-- Claim your existing (pre-auth) watch topics — replace the email:
+update public.watch_topics
+set user_id = (select id from auth.users where email = 'YOUR-EMAIL@example.com')
+where user_id is null;
+
+-- OPTIONAL: keep old anonymous share links working by marking those
+-- legacy reports public. Skip this and they stay private/inaccessible
+-- (secure default). Reports you shared as "private" before this fix
+-- may have is_public null — this statement would expose them too, so
+-- only run it if you accept that:
+-- update public.reports set is_public = true where user_id is null;
+```
+
+Until this runs: creating watch topics / sharing fails with a clear
+"columns missing" error (by design — never silently unowned/public),
+and legacy topics/reports are hidden, not deleted.

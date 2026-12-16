@@ -391,7 +391,10 @@ class ApiKeyRequest(BaseModel):
 @app.post("/api-keys")
 def api_key_create(req: ApiKeyRequest, request: Request) -> dict:
     from app.apikeys import generate_key
-    return generate_key(_key_owner(request), req.label.strip()[:60])
+    try:
+        return generate_key(_key_owner(request), req.label.strip()[:60])
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
 
 
 @app.get("/api-keys")

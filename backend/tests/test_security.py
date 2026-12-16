@@ -210,3 +210,21 @@ def test_input_validation_and_headers(monkeypatch):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
+def test_api_key_per_user_cap(monkeypatch):
+    from app import apikeys
+    monkeypatch.setattr(apikeys, "MAX_KEYS_PER_USER", 2)
+    apikeys._generated.clear()
+    apikeys.generate_key("cap-user"); apikeys.generate_key("cap-user")
+    with pytest.raises(ValueError):
+        apikeys.generate_key("cap-user")
+    apikeys._generated.clear()
+
+
+def test_jobs_ttl_cleanup():
+    import time
+    from app import jobs
+    jobs._jobs["old"] = {"id": "old", "status": "done",
+                         "created_at": time.time() - jobs.TTL_SECONDS - 10}
+    assert jobs.status("old") is None
