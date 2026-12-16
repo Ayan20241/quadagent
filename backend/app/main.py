@@ -575,6 +575,22 @@ def watch_timer(topic_id: str, req: WatchTimerRequest) -> dict:
     return {"ok": True, "topic": _watch_summary(topic) if topic else None}
 
 
+@app.get("/watch/{topic_id}/report")
+def watch_report(topic_id: str) -> dict:
+    """Full latest verified report for a watch topic (the answer)."""
+    from app import store
+
+    topic = store.get_watch_topic(topic_id)
+    if not topic:
+        raise HTTPException(404, "Watch topic not found.")
+    last = dict(topic.get("last_result") or {})
+    if not last.get("claims") and not last.get("question"):
+        raise HTTPException(
+            404, "No answer yet — run Check now to create the first report.")
+    last.pop("_watch", None)
+    return {"topic": _watch_summary(topic), "report": last}
+
+
 @app.post("/watch/{topic_id}/seen")
 def watch_seen(topic_id: str) -> dict:
     from app import store

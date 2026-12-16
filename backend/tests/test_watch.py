@@ -159,3 +159,19 @@ def test_watch_timer_validation_and_default():
                         json={"interval_hours": 99}).status_code == 400
     assert client.patch("/watch/nope/timer",
                         json={"interval_hours": 24}).status_code == 404
+
+
+def test_watch_report_returns_full_answer():
+    client = TestClient(app)
+    topic_id = _add(client)
+    # No answer before first check.
+    assert client.get(f"/watch/{topic_id}/report").status_code == 404
+    client.post(f"/watch/{topic_id}/check?demo=true")
+    data = client.get(f"/watch/{topic_id}/report").json()
+    report = data["report"]
+    assert report["question"]
+    assert report["claims"] and report["sources"]
+    assert "verification" in report
+    assert "_watch" not in report
+    assert data["topic"]["last_checked"]
+    assert client.get("/watch/nope/report").status_code == 404
