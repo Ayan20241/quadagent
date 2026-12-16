@@ -48,6 +48,11 @@ app.add_middleware(
 )
 
 
+class DocumentItem(BaseModel):
+    text: str
+    title: str = "Document"
+
+
 class ResearchRequest(BaseModel):
     question: str
     demo: bool = False
@@ -57,6 +62,7 @@ class ResearchRequest(BaseModel):
     web_search: bool = True
     deep: bool = False
     template: str = "standard"
+    documents: list[DocumentItem] = []
 
 
 def _document(req: ResearchRequest):
@@ -70,12 +76,18 @@ def _document(req: ResearchRequest):
             title, text = fetch_url_text(url)
         except Exception as exc:
             raise HTTPException(400, f"Could not fetch that URL: {exc}")
-    if not text.strip():
-        return None
-    sources = document_sources(text, title or "Document", url)
-    if not sources:
+    sources = []
+    if text.strip():
+        sources += document_sources(text, title or "Document", url)
+    for i, doc in enumerate(req.documents[:5]):
+        if doc.text.strip():
+            chunks = document_sources(doc.text, doc.title or f"Document {i + 1}")
+            for c in chunks:  # per-doc badge for cross-checking
+                c.quality_kind = f"doc:{doc.title or i + 1}"
+            sources += chunks
+    if (text.strip() or req.documents) and not sources:
         raise HTTPException(400, "Document had no readable text.")
-    return sources
+    return sources or None
 
 
 def _providers(demo: bool):

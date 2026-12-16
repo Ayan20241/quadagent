@@ -127,6 +127,7 @@ export default function App() {
   const [docUrl, setDocUrl] = useState("");
   const [docText, setDocText] = useState("");
   const [docTitle, setDocTitle] = useState("");
+  const [extraDocs, setExtraDocs] = useState<{ text: string; title: string }[]>([]);
   const [docWeb, setDocWeb] = useState(true);
   const [docMsg, setDocMsg] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -143,9 +144,9 @@ export default function App() {
     setDocMsg("Reading file…");
     try {
       const up = await uploadDocument(f);
-      setDocText(up.text);
-      setDocTitle(up.title);
-      setDocMsg(`Attached: ${up.title} (${up.text.length.toLocaleString()} chars)`);
+      if (!docText) { setDocText(up.text); setDocTitle(up.title); }
+      else setExtraDocs((prev) => [...prev.slice(-4), { text: up.text, title: up.title }]);
+      setDocMsg(`Attached: ${up.title} (${up.text.length.toLocaleString()} chars) — attach more PDFs to cross-check between documents.`);
     } catch (err) {
       setDocMsg(err instanceof Error ? err.message : "Upload failed.");
     }
@@ -282,7 +283,7 @@ export default function App() {
   async function run(q: string) {
     let trimmed = q.trim();
     if (phase === "running") return;
-    if (!trimmed && (docText || docUrl)) {
+    if (!trimmed && (docText || docUrl || extraDocs.length)) {
       trimmed = "Summarize and verify the key claims in this document.";
       setQuestion(trimmed);
     }
@@ -330,7 +331,7 @@ export default function App() {
           setError(event.message);
           setPhase("ask");
         }
-      }, doc, { deep, template });
+      }, doc, { deep, template, documents: extraDocs });
     } catch (e) {
       setError(
         e instanceof Error
@@ -631,11 +632,17 @@ export default function App() {
                   Attached: {docTitle || docUrl}
                 </span>
                 <button
-                  onClick={() => { setDocText(""); setDocUrl(""); setDocTitle(""); setDocMsg(""); }}
+                  onClick={() => { setDocText(""); setDocUrl(""); setDocTitle(""); setDocMsg(""); setExtraDocs([]); }}
                   className="font-semibold text-bad transition hover:underline"
                 >
-                  Remove
+                  Remove all
                 </button>
+                {extraDocs.map((d, i) => (
+                  <span key={i} className="rounded-full border border-line px-3 py-1.5 font-semibold">
+                    {d.title}
+                    <button className="ml-2 text-bad" aria-label={`Remove ${d.title}`}
+                      onClick={() => setExtraDocs(extraDocs.filter((_, k) => k !== i))}>×</button>
+                  </span>))}
               </div>
             ) : (
               <p className="mt-3 text-center text-xs text-muted">
@@ -748,7 +755,7 @@ export default function App() {
                     Also search the web
                   </label>
                   {(docText || docUrl) && (
-                    <button onClick={() => { setDocText(""); setDocUrl(""); setDocTitle(""); setDocMsg(""); }}
+                    <button onClick={() => { setDocText(""); setDocUrl(""); setDocTitle(""); setDocMsg(""); setExtraDocs([]); }}
                       className="font-semibold text-bad transition hover:underline">
                       Remove document
                     </button>

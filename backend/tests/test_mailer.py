@@ -43,3 +43,12 @@ def test_templates_reframe_verified_claims_only():
     assert _summary(claims, "exam").startswith("EXAM NOTES")
     assert _summary(claims, "news").startswith("NEWS SUMMARY")
     assert _summary([], "market") == ""
+
+def test_multi_document_sources_badged_per_doc():
+    from app.main import ResearchRequest, DocumentItem, _document
+    req = ResearchRequest(question="compare", documents=[
+        DocumentItem(text="Alpha revenue grew 10 percent in 2025. " * 8, title="Alpha.pdf"),
+        DocumentItem(text="Beta revenue grew 20 percent in 2025. " * 8, title="Beta.pdf")])
+    sources = _document(req)
+    kinds = {s.quality_kind for s in sources}
+    assert "doc:Alpha.pdf" in kinds and "doc:Beta.pdf" in kinds
