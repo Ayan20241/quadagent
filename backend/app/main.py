@@ -684,9 +684,9 @@ def watch_list(request: Request) -> dict:
 def watch_check_all(request: Request, demo: bool = False) -> dict:
     """Scheduler entry point: re-check DUE watch topics only (per-topic
     timer; never-checked counts as due), capped, diff
-    claims, raise alerts on change. Protect with QUADAGENT_CRON_SECRET
-    (header X-Cron-Secret); unset = allowed but rate-limited.
-    See docs/AUTOMATION.md."""
+    claims, raise alerts on change. Requires a valid
+    QUADAGENT_CRON_SECRET (header X-Cron-Secret) or a signed-in user;
+    no unauthenticated sweeps. See docs/AUTOMATION.md."""
     from app import store
 
     # Cron secret or signed-in user only — no unauthenticated sweeps.

@@ -49,11 +49,13 @@ scheduler that can POST a URL works — pick one:
 ### Protecting the endpoint
 
 Set `QUADAGENT_CRON_SECRET` in Render env and send it as header
-`X-Cron-Secret: <secret>` from the scheduler. With the secret set,
-unauthenticated sweeps get 401. Without it, the endpoint is allowed
-but per-IP rate-limited (same limiter as research) — set the secret
-before pointing a public scheduler at it, otherwise anyone can burn
-your quota by calling check-all.
+`X-Cron-Secret: <secret>` from the scheduler. Since the 2026-12-16
+security hardening there is **no unauthenticated sweep**: a valid
+cron secret or a signed-in user is always required, secret configured
+or not — anything else gets 401. That means the scheduler must hold
+the same secret value as Render; a scheduler that cannot send the
+header (or does not know the value) will fail with 401 and no topics
+will be checked.
 
 ## Timer semantics
 
