@@ -136,9 +136,30 @@ export default function App() {
   const [navActive, setNavActive] = useState<string>("");
 
   async function attachFile(f: File) {
-    if (!/\.(pdf|txt|md)$/i.test(f.name)) {
+    if (!/\.(pdf|txt|md|png|jpe?g|webp)$/i.test(f.name)) {
       setDocOpen(true);
-      setDocMsg("Only PDF, .txt, or .md files can be attached.");
+      setDocMsg("Only PDF, .txt, .md, or image (PNG/JPG/WebP) files can be attached.");
+      return;
+    }
+    if (/\.(png|jpe?g|webp)$/i.test(f.name)) {
+      // Image/chart claim extraction: free client-side OCR (tesseract.js
+      // loaded on demand from CDN — no bundle cost, no server, no key).
+      setDocOpen(true);
+      setDocMsg("Reading image text (OCR)… first run downloads the OCR engine.");
+      try {
+        const url = URL.createObjectURL(f);
+        // @ts-expect-error CDN module, no types
+        const Tesseract = (await import(/* @vite-ignore */ "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js")).default;
+        const { data } = await Tesseract.recognize(url, "eng");
+        URL.revokeObjectURL(url);
+        const text = (data.text ?? "").trim();
+        if (!text) { setDocMsg("No readable text found in that image."); return; }
+        if (!docText) { setDocText(text); setDocTitle(f.name); }
+        else setExtraDocs((prev) => [...prev.slice(-4), { text, title: f.name }]);
+        setDocMsg(`Attached image text: ${f.name} (${text.length.toLocaleString()} chars via OCR) — claims will be extracted and verified.`);
+      } catch {
+        setDocMsg("OCR failed — check connection and try again, or paste the text instead.");
+      }
       return;
     }
     setDocOpen(true);
@@ -599,7 +620,7 @@ export default function App() {
                 <AgentIcon d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" className="h-5 w-5" />
                 <input
                   type="file"
-                  accept=".pdf,.txt,.md"
+                  accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp"
                   className="hidden"
                   aria-label="Attach document"
                   onChange={(e) => {
@@ -716,7 +737,7 @@ export default function App() {
                     Browse documents
                     <input
                       type="file"
-                      accept=".pdf,.txt,.md"
+                      accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp"
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
@@ -745,7 +766,7 @@ export default function App() {
                     Upload PDF / text
                     <input
                       type="file"
-                      accept=".pdf,.txt,.md"
+                      accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp"
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
