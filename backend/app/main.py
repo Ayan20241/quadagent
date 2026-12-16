@@ -334,14 +334,77 @@ class WatchRequest(BaseModel):
     question: str
 
 
+def _watch_summary(topic: dict) -> dict:
+    """UI-ready watch topic: diff/alert state, no heavy result payload."""
+    last = topic.get("last_result") or {}
+    meta = last.get("_watch") or {}
+    claims = [c.get("text", "") for c in last.get("claims", [])]
+    return {
+        "id": topic["id"],
+        "question": topic["question"],
+        "created_at": topic.get("created_at"),
+        "last_checked": topic.get("last_checked"),
+        "alert": bool(meta.get("alert")),
+        "seen": bool(meta.get("seen", True)),
+        "diff": meta.get("diff") or {"added": [], "removed": [],
+                                      "changed_count": 0, "baseline": False},
+        "claims": claims,
+        "claim_count": len(claims),
+    }
+
+
+def _check_topic(topic: dict, demo: bool) -> dict:
+    """Re-run one watched question, diff verified claims vs the previous
+    snapshot, persist diff + alert flag. First check sets the baseline
+    (no alert — everything is 'new' by definition)."""
+    from app import store
+
+    llm, search, mode, fast, panel = _providers(demo)
+    result = run_research(
+        topic["question"], llm, search, mode=mode, fast_llm=fast,
+        panel_llms=panel,
+    )
+    previous = topic.get("last_result") or {}
+    baseline = not previous.get("claims")
+    old_claims = {c["text"] for c in previous.get("claims", [])}
+    new_claims = {c.text for c in result.claims}
+    added = sorted(new_claims - old_claims)
+    removed = sorted(old_claims - new_claims)
+    changed = bool(added or removed) and not baseline
+    diff = {"added": added, "removed": removed,
+            "changed_count": len(added) + len(removed),
+            "baseline": baseline}
+    meta = {"diff": diff, "alert": changed, "seen": not changed,
+            "mode": mode}
+    store.update_watch_topic(topic["id"], result.model_dump(), meta=meta)
+    metrics.record_run(result.mode, result.stats.seconds,
+                       result.verification, stats=result.stats)
+    return {
+        "id": topic["id"],
+        "question": topic["question"],
+        "changed": changed,
+        "baseline": baseline,
+        "alert": changed,
+        "added": added,
+        "removed": removed,
+        "diff": diff,
+        "result": result.model_dump(),
+    }
+
+
 @app.post("/watch")
 def watch_add(req: WatchRequest) -> dict:
     from app import store
 
-    if not store.enabled():
-        raise HTTPException(503, "Watch topics need Supabase setup (docs/SUPABASE_SETUP.md).")
+    question = req.question.strip()
+    if not question:
+        raise HTTPException(400, "Watch question must not be empty.")
     try:
-        return {"id": store.add_watch_topic(req.question)}
+        topic_id = store.add_watch_topic(question)
+        topic = store.get_watch_topic(topic_id)
+        return {"id": topic_id,
+                "topic": _watch_summary(topic) if topic else None,
+                "persistent": store.enabled()}
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
 
@@ -351,37 +414,92 @@ def watch_list() -> dict:
     from app import store
 
     try:
-        return {"topics": store.list_watch_topics()}
+        topics = [_watch_summary(t) for t in store.list_watch_topics()]
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
+    return {"topics": topics,
+            "alerts": sum(1 for t in topics if t["alert"]),
+            "persistent": store.enabled()}
+
+
+@app.post("/watch/check-all")
+def watch_check_all(request: Request, demo: bool = False) -> dict:
+    """Scheduler entry point: re-check every watch topic (capped), diff
+    claims, raise alerts on change. Protect with QUADAGENT_CRON_SECRET
+    (header X-Cron-Secret); unset = allowed but rate-limited.
+    See docs/AUTOMATION.md."""
+    import hmac
+
+    from app import store
+
+    secret = os.getenv("QUADAGENT_CRON_SECRET", "")
+    if secret:
+        provided = request.headers.get("x-cron-secret", "")
+        if not hmac.compare_digest(provided, secret):
+            raise HTTPException(401, "Invalid or missing X-Cron-Secret.")
+    else:
+        enforce_rate_limit(request, demo)
+    try:
+        topics = store.list_watch_topics()
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
+    cap = int(os.getenv("QUADAGENT_WATCH_MAX", "10"))
+    results = []
+    for topic in topics[:cap]:
+        try:
+            checked = _check_topic(topic, demo)
+            results.append({k: checked[k] for k in
+                            ("id", "question", "changed", "baseline",
+                             "alert", "added", "removed", "diff")})
+        except Exception as exc:  # one bad topic must not kill the sweep
+            logger.exception("watch check failed topic=%s", topic.get("id"))
+            results.append({"id": topic.get("id"),
+                            "question": topic.get("question"),
+                            "changed": False, "alert": False,
+                            "error": str(exc)[:200]})
+    return {"checked": len(results),
+            "skipped": max(0, len(topics) - cap),
+            "alerts": sum(1 for r in results if r.get("alert")),
+            "results": results}
 
 
 @app.post("/watch/{topic_id}/check")
 def watch_check(topic_id: str, demo: bool = False) -> dict:
-    """Re-run a watched question and diff verified claims vs last check.
-    Call from any scheduler (cron-job.org free, GitHub Actions, etc.)."""
+    """Re-run a watched question and diff verified claims vs last check."""
     from app import store
 
-    topics = {t["id"]: t for t in store.list_watch_topics()}
-    topic = topics.get(topic_id)
+    topic = store.get_watch_topic(topic_id)
     if not topic:
         raise HTTPException(404, "Watch topic not found.")
-    llm, search, mode, fast, panel = _providers(demo)
-    result = run_research(
-        topic["question"], llm, search, mode=mode, fast_llm=fast, panel_llms=panel
-    )
-    old_claims = {
-        c["text"] for c in (topic.get("last_result") or {}).get("claims", [])
-    }
-    new_claims = {c.text for c in result.claims}
-    store.update_watch_topic(topic_id, result.model_dump())
-    return {
-        "question": topic["question"],
-        "changed": old_claims != new_claims,
-        "added": sorted(new_claims - old_claims),
-        "removed": sorted(old_claims - new_claims),
-        "result": result.model_dump(),
-    }
+    try:
+        return _check_topic(topic, demo)
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
+
+
+@app.post("/watch/{topic_id}/seen")
+def watch_seen(topic_id: str) -> dict:
+    from app import store
+
+    try:
+        if not store.mark_watch_seen(topic_id):
+            raise HTTPException(404, "Watch topic not found.")
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
+    topic = store.get_watch_topic(topic_id)
+    return {"ok": True, "topic": _watch_summary(topic) if topic else None}
+
+
+@app.delete("/watch/{topic_id}")
+def watch_delete(topic_id: str) -> dict:
+    from app import store
+
+    try:
+        if not store.delete_watch_topic(topic_id):
+            raise HTTPException(404, "Watch topic not found.")
+    except store.StoreError as exc:
+        raise HTTPException(502, f"Persistence error: {exc}")
+    return {"ok": True}
 
 
 @app.post("/jobs")

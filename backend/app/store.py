@@ -102,10 +102,25 @@ def load_report(report_id: str) -> dict | None:
     return rows[0] if rows else None
 
 
-def add_watch_topic(question: str) -> str | None:
-    if not enabled():
-        return None
+# In-memory watch store: fallback when Supabase env is absent (local/demo).
+# Process-local — topics vanish on restart, same tradeoff as cache/jobs.
+_memory_watch: dict[str, dict] = {}
+
+
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat()
+
+
+def add_watch_topic(question: str) -> str:
     topic_id = secrets.token_urlsafe(9)
+    if not enabled():
+        _memory_watch[topic_id] = {
+            "id": topic_id, "question": question, "last_result": None,
+            "last_checked": None, "created_at": _now_iso(),
+        }
+        return topic_id
     with _client() as client:
         resp = client.post(
             "/watch_topics",
@@ -118,26 +133,79 @@ def add_watch_topic(question: str) -> str | None:
 
 def list_watch_topics() -> list[dict]:
     if not enabled():
-        return []
+        return sorted(_memory_watch.values(),
+                      key=lambda t: t.get("created_at") or "", reverse=True)
     with _client() as client:
         resp = client.get("/watch_topics", params={"select": "*", "order": "created_at.desc"})
         _check(resp)
         return resp.json()
 
 
-def update_watch_topic(topic_id: str, last_result: dict) -> None:
-    if not enabled():
-        return
-    from datetime import datetime, timezone
+def get_watch_topic(topic_id: str) -> dict | None:
+    for topic in list_watch_topics():
+        if topic.get("id") == topic_id:
+            return topic
+    return None
 
+
+def update_watch_topic(topic_id: str, last_result: dict,
+                       meta: dict | None = None) -> None:
+    """Persist a check: result snapshot + diff/alert meta embedded under
+    ``_watch`` in the last_result jsonb (no schema migration needed),
+    last_checked in its own column."""
+    payload = dict(last_result)
+    if meta is not None:
+        payload["_watch"] = meta
+    checked_at = _now_iso()
+    if not enabled():
+        row = _memory_watch.get(topic_id)
+        if row is not None:
+            row["last_result"] = payload
+            row["last_checked"] = checked_at
+        return
     with _client() as client:
         resp = client.patch(
             "/watch_topics",
             params={"id": f"eq.{topic_id}"},
-            json={
-                "last_result": last_result,
-                "last_checked": datetime.now(timezone.utc).isoformat(),
-            },
+            json={"last_result": payload, "last_checked": checked_at},
             headers={"Prefer": "return=minimal"},
         )
         _check(resp)
+
+
+def mark_watch_seen(topic_id: str) -> bool:
+    """Clear the alert flag after the user views the diff."""
+    topic = get_watch_topic(topic_id)
+    if not topic:
+        return False
+    last = dict(topic.get("last_result") or {})
+    meta = dict(last.get("_watch") or {})
+    meta.update(alert=False, seen=True)
+    last["_watch"] = meta
+    if not enabled():
+        row = _memory_watch.get(topic_id)
+        if row is not None:
+            row["last_result"] = last
+        return True
+    with _client() as client:
+        resp = client.patch(
+            "/watch_topics",
+            params={"id": f"eq.{topic_id}"},
+            json={"last_result": last},
+            headers={"Prefer": "return=minimal"},
+        )
+        _check(resp)
+    return True
+
+
+def delete_watch_topic(topic_id: str) -> bool:
+    if not enabled():
+        return _memory_watch.pop(topic_id, None) is not None
+    with _client() as client:
+        resp = client.delete(
+            "/watch_topics",
+            params={"id": f"eq.{topic_id}"},
+            headers={"Prefer": "return=minimal"},
+        )
+        _check(resp)
+    return True
