@@ -124,6 +124,7 @@ export default function App() {
   const [chatPending, setChatPending] = useState("");
   const [hindi, setHindi] = useState<string[] | null>(null);
   const [hindiBusy, setHindiBusy] = useState(false);
+  const [lang, setLang] = useState("Hindi");
   const [docOpen, setDocOpen] = useState(true);
   const [docUrl, setDocUrl] = useState("");
   const [docText, setDocText] = useState("");
@@ -998,19 +999,25 @@ export default function App() {
                   <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">
                     {result.mode} mode{result.cached ? " · cached" : ""}
                   </span>
-                  <button
-                    onClick={async () => {
-                      if (hindi) { setHindi(null); return; }
-                      setHindiBusy(true);
-                      try {
-                        setHindi(await translateClaims(result.claims.map((c) => c.text), demo));
-                      } catch { setHindi(null); }
-                      setHindiBusy(false);
-                    }}
-                    className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
-                  >
-                    {hindiBusy ? "Translating…" : hindi ? "English" : "हिंदी"}
-                  </button>
+                  <span className="flex items-center gap-1">
+                    <select value={lang} onChange={(e) => { setLang(e.target.value); setHindi(null); }} aria-label="Translate claims to"
+                      className="rounded-full border border-line bg-transparent px-2 py-1 text-xs font-semibold text-muted">
+                      {["Hindi","Urdu","Marathi","Bengali","Tamil","Telugu","Kannada","Malayalam","Gujarati","Punjabi","Spanish","French","German","Arabic"].map((l) => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                    <button
+                      onClick={async () => {
+                        if (hindi) { setHindi(null); return; }
+                        setHindiBusy(true);
+                        try {
+                          setHindi(await translateClaims(result.claims.map((c) => c.text), demo, lang));
+                        } catch { setHindi(null); }
+                        setHindiBusy(false);
+                      }}
+                      className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted transition hover:border-accent hover:text-accent"
+                    >
+                      {hindiBusy ? "Translating…" : hindi ? "English" : "Translate"}
+                    </button>
+                  </span>
                   {canShare && (
                     <button
                       onClick={async () => {
