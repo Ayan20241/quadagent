@@ -37,11 +37,61 @@ demo_limiter = SlidingWindowLimiter(
     int(os.getenv("QUADAGENT_RATE_LIMIT_DEMO", "30")), 60)
 
 
+def _trusted_proxy(peer: str) -> bool:
+    """X-Forwarded-For is attacker-controlled unless the direct peer is
+    a proxy we trust. QUADAGENT_TRUSTED_PROXY: unset/0 = never trust
+    XFF (default, safe); "1"/"true" = trust XFF from any peer (set this
+    ONLY behind a proxy that overwrites/appends XFF itself, e.g.
+    Render — clients cannot reach the app directly there); or a
+    comma list of proxy IPs/CIDRs the direct peer must match."""
+    setting = os.getenv("QUADAGENT_TRUSTED_PROXY", "").strip()
+    if not setting or setting in ("0", "false"):
+        return False
+    if setting in ("1", "true"):
+        return True
+    import ipaddress
+    try:
+        peer_ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    for entry in setting.split(","):
+        entry = entry.strip()
+        try:
+            if "/" in entry:
+                if peer_ip in ipaddress.ip_network(entry, strict=False):
+                    return True
+            elif peer_ip == ipaddress.ip_address(entry):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    peer = request.client.host if request.client else "unknown"
+    if _trusted_proxy(peer):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            # Rightmost entries are appended by trusted proxies; the
+            # leftmost may be client-forged even behind one proxy hop.
+            # With a single trusted proxy the last entry is the client
+            # as seen by that proxy.
+            return forwarded.split(",")[-1].strip() or peer
+    return peer
+
+
+_named: dict[str, SlidingWindowLimiter] = {}
+
+
+def enforce_named_limit(request: Request, name: str, limit: int,
+                        window: float = 60.0, key: str = "") -> None:
+    """Per-endpoint limiter (translate/upload/share/...). Keyed by
+    client IP, or by `key` (e.g. user id) when provided."""
+    limiter = _named.get(name)
+    if limiter is None:
+        limiter = _named[name] = SlidingWindowLimiter(limit, window)
+    if not limiter.allow(key or client_ip(request)):
+        raise HTTPException(429, "Too many requests. Please wait a minute and try again.")
 
 
 def enforce_rate_limit(request: Request, demo: bool) -> None:

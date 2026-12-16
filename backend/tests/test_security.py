@@ -63,3 +63,30 @@ def test_fetch_happy_path(monkeypatch):
         headers={"content-type": "text/html"}))
     title, text = fetch_url_text("https://example.com/", _transport=transport)
     assert title == "Hi" and "Hello world" in text
+
+
+def _req(peer="203.0.113.9", xff=None):
+    from starlette.requests import Request
+    headers = [(b"x-forwarded-for", xff.encode())] if xff else []
+    return Request({"type": "http", "headers": headers,
+                    "client": (peer, 12345)})
+
+
+def test_xff_ignored_by_default(monkeypatch):
+    from app.ratelimit import client_ip
+    monkeypatch.delenv("QUADAGENT_TRUSTED_PROXY", raising=False)
+    assert client_ip(_req(xff="1.2.3.4")) == "203.0.113.9"
+
+
+def test_xff_trusted_proxy_uses_last_hop(monkeypatch):
+    from app.ratelimit import client_ip
+    monkeypatch.setenv("QUADAGENT_TRUSTED_PROXY", "1")
+    # forged leftmost entry must not win
+    assert client_ip(_req(xff="1.2.3.4, 198.51.100.7")) == "198.51.100.7"
+
+
+def test_xff_cidr_allowlist(monkeypatch):
+    from app.ratelimit import client_ip
+    monkeypatch.setenv("QUADAGENT_TRUSTED_PROXY", "10.0.0.0/8")
+    assert client_ip(_req(peer="203.0.113.9", xff="1.2.3.4")) == "203.0.113.9"
+    assert client_ip(_req(peer="10.1.2.3", xff="1.2.3.4")) == "1.2.3.4"
