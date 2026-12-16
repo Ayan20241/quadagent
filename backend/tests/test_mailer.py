@@ -67,3 +67,19 @@ def test_gallery_endpoint():
     from app.main import app
     r = TestClient(app).get("/gallery")
     assert r.status_code == 200 and "items" in r.json()
+
+def test_api_key_generate_use_revoke(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_KEY", raising=False)
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    created = c.post("/api-keys", json={"label": "test"}).json()
+    assert created["key"].startswith("qa_")
+    r = c.post("/api/v1/verify", json={"statement": "UPI share is 83%", "demo": True},
+               headers={"X-API-Key": created["key"]})
+    assert r.status_code == 200
+    assert c.delete(f"/api-keys/{created['id']}").status_code == 200
+    r2 = c.post("/api/v1/verify", json={"statement": "x", "demo": True},
+                headers={"X-API-Key": created["key"]})
+    assert r2.status_code in (401, 503)

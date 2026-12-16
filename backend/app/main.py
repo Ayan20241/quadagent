@@ -307,6 +307,43 @@ def verify(req: VerifyRequest, request: Request) -> dict:
     return verify_claim(fast or llm, search, panel, req.statement)
 
 
+def _key_owner(request: Request) -> str:
+    """Signed-in user owns their keys; without accounts, local owner."""
+    from app import store
+    token = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    user = store.verify_user(token) if token else None
+    if user:
+        return user.get("email") or user.get("id") or "user"
+    if store.enabled():
+        raise HTTPException(401, "Sign in to manage API keys.")
+    return "local"
+
+
+class ApiKeyRequest(BaseModel):
+    label: str = ""
+
+
+@app.post("/api-keys")
+def api_key_create(req: ApiKeyRequest, request: Request) -> dict:
+    from app.apikeys import generate_key
+    return generate_key(_key_owner(request), req.label.strip()[:60])
+
+
+@app.get("/api-keys")
+def api_key_list(request: Request) -> dict:
+    from app.apikeys import list_keys
+    return {"keys": list_keys(_key_owner(request)),
+            "note": "Generated keys are hashed and process-local; they reset on backend restart. Env QUADAGENT_API_KEY_HASHES is the durable option."}
+
+
+@app.delete("/api-keys/{key_id}")
+def api_key_revoke(key_id: str, request: Request) -> dict:
+    from app.apikeys import revoke_key
+    if not revoke_key(_key_owner(request), key_id):
+        raise HTTPException(404, "Key not found.")
+    return {"ok": True}
+
+
 @app.post("/api/v1/research", response_model=ResearchResult)
 def public_research(
     req: ResearchRequest, _key: str = Depends(require_api_key)

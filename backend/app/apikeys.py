@@ -26,8 +26,37 @@ def _hashes() -> set[str]:
     }
 
 
+# Generated keys (UI): hashed at rest, process-local store. Env hashes
+# remain the durable option; generated keys reset on backend restart —
+# documented honestly in the UI. Owner = user id/email or "local".
+_generated: dict[str, dict] = {}
+
+
+def generate_key(owner: str, label: str = "") -> dict:
+    import secrets
+    from datetime import datetime, timezone
+    plain = "qa_" + secrets.token_urlsafe(24)
+    digest = hashlib.sha256(plain.encode()).hexdigest()
+    _generated[digest] = {"id": digest[:12], "owner": owner,
+                          "label": label or "key",
+                          "created_at": datetime.now(timezone.utc).isoformat()}
+    return {"key": plain, **_generated[digest]}  # plaintext shown once
+
+
+def list_keys(owner: str) -> list[dict]:
+    return [v for v in _generated.values() if v["owner"] == owner]
+
+
+def revoke_key(owner: str, key_id: str) -> bool:
+    for digest, meta in list(_generated.items()):
+        if meta["id"] == key_id and meta["owner"] == owner:
+            del _generated[digest]
+            return True
+    return False
+
+
 def require_api_key(x_api_key: str = Header(default="")) -> str:
-    hashes = _hashes()
+    hashes = _hashes() | set(_generated)
     if not hashes:
         raise HTTPException(503, "Public API not enabled on this deployment.")
     digest = hashlib.sha256(x_api_key.encode()).hexdigest()
