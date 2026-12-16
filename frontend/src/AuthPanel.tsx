@@ -22,7 +22,7 @@ export default function AuthPanel({ session, setSession }: {
   return (
     <span className="relative">
       <button onClick={() => setOpen(!open)} aria-haspopup="dialog" aria-expanded={open}
-        className="flex h-8 items-center rounded-full px-3 text-xs font-semibold text-muted transition hover:bg-accent/12 hover:text-accent">
+        className="flex h-8 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap sm:px-3 text-muted transition hover:bg-accent/12 hover:text-accent">
         {session ? "My reports" : "Sign in"}
       </button>
       {open && (

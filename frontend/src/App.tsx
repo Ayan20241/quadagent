@@ -480,9 +480,9 @@ export default function App() {
           </div>
         </div>
       )}
-      <div className="relative z-10 mx-auto w-full max-w-5xl px-5 pb-16">
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-16">
         {/* Nav — sticky glass console bar */}
-        <header className="console-panel sticky top-3 z-30 mt-3 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
+        <header className="console-panel sticky top-3 z-30 mt-3 flex min-w-0 items-center justify-between gap-2 rounded-2xl px-3 py-2.5 sm:px-4">
           <button
             type="button"
             onClick={goHome}
@@ -504,7 +504,7 @@ export default function App() {
             </span>
           </button>
 
-          <nav aria-label="Primary" className="hidden items-stretch rounded-full border border-line/80 bg-bg/40 p-1 lg:flex">
+          <nav aria-label="Primary" className="hidden shrink items-stretch rounded-full border border-line/80 bg-bg/40 p-1 lg:flex">
             {[
               ["#how", "How it works"],
               ["#why", "Why verify"],
@@ -518,7 +518,7 @@ export default function App() {
                   href={href}
                   onClick={href.startsWith("#") ? goToSection(href.slice(1)) : undefined}
                   aria-current={href === `#${navActive}` ? "true" : undefined}
-                  className={`mono-label flex items-center rounded-full px-4 py-2 text-[0.62rem] tracking-[0.16em] whitespace-nowrap transition hover:bg-accent/18 hover:text-accent focus-visible:bg-accent/18 focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:bg-accent/28 active:text-accent ${
+                  className={`mono-label flex items-center rounded-full px-3 py-2 text-[0.62rem] tracking-[0.16em] whitespace-nowrap transition hover:bg-accent/18 hover:text-accent focus-visible:bg-accent/18 focus-visible:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:bg-accent/28 active:text-accent ${
                     href === `#${navActive}` ? "bg-accent/18 font-bold text-accent" : "text-muted"
                   }`}
                 >
@@ -528,7 +528,7 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1 rounded-full border border-line/70 bg-bg/40 p-1">
+          <div className="flex min-w-0 shrink items-center gap-1 rounded-full border border-line/70 bg-bg/40 p-1">
             <AuthPanel session={session} setSession={setSession} />
             <span className="h-5 w-px bg-line/70" aria-hidden />
             <ThemeToggle className="flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold text-muted transition hover:bg-accent/12 hover:text-accent" />
@@ -545,8 +545,8 @@ export default function App() {
                 onChange={(e) => setDemo(e.target.checked)}
                 className="h-3.5 w-3.5 accent-(--color-accent)"
               />
-              <span className="hidden sm:inline">Sample data</span>
-              <span className="sm:hidden">Sample</span>
+              <span className="hidden xl:inline">Sample data</span>
+              <span className="xl:hidden">Sample</span>
             </label>
           </div>
         </header>
