@@ -133,6 +133,12 @@ partial, never dressed up. Ablation arms (`no-critic`, `single-judge`,
   **embed widget** ([/embed](https://quadagent.vercel.app/embed) +
   iframe snippet); **API keys UI**
   ([/api-keys](https://quadagent.vercel.app/api-keys), hashed, shown once)
+- **Every backend capability has a frontend** — standalone
+  [claim checker](https://quadagent.vercel.app/verify) (14-language claim
+  translation on reports), [status & feature flags](https://quadagent.vercel.app/status)
+  with honest pending labels, [API docs](https://quadagent.vercel.app/api-docs),
+  [extension install](https://quadagent.vercel.app/extension), digest
+  email-send + live email-alert status
 - **Load-tested** — 73.7 req/s demo pipeline, 0 errors
   ([measured numbers](docs/LOAD_TEST.md))
 
