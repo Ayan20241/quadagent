@@ -176,7 +176,7 @@ export default function App() {
   }
   const [canShare, setCanShare] = useState(false);
   const { session, setSession } = useSession();
-  const [sharePublic, setSharePublic] = useState(true);
+  const [sharePublic, setSharePublic] = useState(false); // private by default
   const [shareGallery, setShareGallery] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
   const [dlBusy, setDlBusy] = useState("");

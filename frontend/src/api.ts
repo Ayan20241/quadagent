@@ -243,7 +243,7 @@ export async function persistenceEnabled(): Promise<boolean> {
   }
 }
 
-export async function shareReport(result: ResearchResult, isPublic = true, token?: string, gallery = false): Promise<string> {
+export async function shareReport(result: ResearchResult, isPublic = false, token?: string, gallery = false): Promise<string> {
   const resp = await fetch(`${API_BASE}/share`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : authHeaders()) },

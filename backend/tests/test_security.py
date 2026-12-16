@@ -157,3 +157,29 @@ def test_private_endpoints_401_when_accounts_on(monkeypatch):
     assert c.post("/watch/check-all?demo=true").status_code == 401
     assert c.get("/docs").status_code == 404
     assert c.get("/openapi.json").status_code == 404
+
+
+def test_shared_private_owner_only(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import store
+    from app.main import app
+    rows = {
+        "priv": {"id": "priv", "is_public": False, "user_id": "user-a", "payload": {"question": "q"}},
+        "pub": {"id": "pub", "is_public": True, "user_id": "user-a", "payload": {"question": "q"}},
+        "legacy": {"id": "legacy", "is_public": None, "user_id": None, "payload": {"question": "q"}},
+    }
+    monkeypatch.setattr(store, "load_report", lambda rid: rows.get(rid))
+    monkeypatch.setattr(store, "verify_user",
+                        lambda t: {"id": "user-a"} if t == "tok-a" else None)
+    c = TestClient(app, raise_server_exceptions=False)
+    assert c.get("/shared/pub").status_code == 200
+    assert "user_id" not in c.get("/shared/pub").json()
+    assert c.get("/shared/priv").status_code == 404
+    assert c.get("/shared/legacy").status_code == 404
+    assert c.get("/shared/priv", headers={"Authorization": "Bearer tok-a"}).status_code == 200
+    assert c.get("/shared/priv", headers={"Authorization": "Bearer tok-b"}).status_code == 404
+
+
+def test_share_defaults_private():
+    from app.main import ShareRequest
+    assert ShareRequest(result={"question": "q"}).is_public is False

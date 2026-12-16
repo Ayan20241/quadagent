@@ -391,7 +391,7 @@ def public_verify(
 
 class ShareRequest(BaseModel):
     result: ResearchResult
-    is_public: bool = True
+    is_public: bool = False  # private by default; public is opt-in
     gallery: bool = False
 
 
@@ -416,16 +416,23 @@ def share(req: ShareRequest, request: Request) -> dict:
 
 
 @app.get("/shared/{report_id}")
-def shared(report_id: str) -> dict:
+def shared(report_id: str, request: Request) -> dict:
+    """Public only when is_public is explicitly true. Private (or
+    legacy NULL) reports: owner-only with auth. 404 otherwise."""
     from app import store
 
     try:
         row = store.load_report(report_id)
     except store.StoreError as exc:
         raise HTTPException(502, f"Persistence error: {exc}")
-    if not row or row.get("is_public") is False:
+    if not row:
         raise HTTPException(404, "Report not found (or private).")
-    return row
+    if row.get("is_public") is True:
+        return {k: v for k, v in row.items() if k != "user_id"}
+    user = optional_user(request)
+    if user and row.get("user_id") and row["user_id"] == user.get("id"):
+        return row
+    raise HTTPException(404, "Report not found (or private).")
 
 
 @app.get("/gallery")

@@ -51,20 +51,22 @@ def _client():
 
 
 def save_report(question: str, payload: dict, user_id: str | None = None,
-                is_public: bool = True) -> str | None:
+                is_public: bool = False) -> str | None:
+    """Private by default. user_id + is_public are ALWAYS saved —
+    the old bug saved them only for signed-in users and silently
+    dropped them on schema error, making 'private' reports public.
+    Missing columns now fail loudly with the migration to run."""
     if not enabled():
         return None
     report_id = secrets.token_urlsafe(9)
-    row = {"id": report_id, "question": question, "payload": payload}
-    if user_id:
-        row.update(user_id=user_id, is_public=is_public)
+    row = {"id": report_id, "question": question, "payload": payload,
+           "user_id": user_id, "is_public": bool(is_public)}
     with _client() as client:
         resp = client.post("/reports", json=row, headers={"Prefer": "return=minimal"})
-        if resp.status_code >= 400 and user_id:
-            # user_id/is_public columns not migrated yet: degrade gracefully
-            resp = client.post("/reports", json={k: row[k] for k in ("id","question","payload")},
-                               headers={"Prefer": "return=minimal"})
-        _check(resp)
+        if resp.status_code >= 400:
+            raise StoreError(
+                "reports.user_id/is_public columns missing — run the "
+                "SQL in docs/SUPABASE_SETUP.md (security migration).")
     return report_id
 
 def list_user_reports(user_id: str) -> list[dict]:
@@ -272,7 +274,7 @@ def list_gallery(limit: int = 30) -> list[dict]:
     out = []
     for r in rows:
         payload = r.get("payload") or {}
-        if payload.get("_gallery") and r.get("is_public") is not False:
+        if payload.get("_gallery") and r.get("is_public") is True:
             out.append({"id": r["id"], "question": r["question"],
                         "summary": payload.get("summary", ""),
                         "claims": len(payload.get("claims", [])),
