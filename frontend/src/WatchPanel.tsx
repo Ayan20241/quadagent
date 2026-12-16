@@ -159,7 +159,7 @@ export default function WatchPanel({ demo, addRequest, onViewReport }: {
           <span className="mono-label block text-accent">Watch topics</span>
           <p className="mt-1 text-xs leading-5 text-muted">
             Auto-checks re-run these questions on a schedule and alert you
-            when verified claims change.
+            when verified claims change. Email alerts turn on once a free mail key is set on the backend.
             {!persistent && " Storage is in-memory right now — topics reset when the backend restarts."}
           </p>
 

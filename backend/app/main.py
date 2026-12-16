@@ -114,7 +114,7 @@ def metrics_endpoint() -> dict:
 def features() -> dict:
     from app import store
 
-    return {"shareable_links": store.enabled(), "watch_topics": store.enabled(), "pgvector": os.getenv("QUADAGENT_PGVECTOR")=="1", "embeddings": "hashed-384 hybrid TF-IDF", "accounts": bool(os.getenv("SUPABASE_URL")), "redis_cache": bool(os.getenv("UPSTASH_REDIS_REST_URL"))}
+    return {"shareable_links": store.enabled(), "watch_topics": store.enabled(), "pgvector": os.getenv("QUADAGENT_PGVECTOR")=="1", "embeddings": "hashed-384 hybrid TF-IDF", "accounts": bool(os.getenv("SUPABASE_URL")), "email_alerts": __import__("app.mailer", fromlist=["configured"]).configured(), "redis_cache": bool(os.getenv("UPSTASH_REDIS_REST_URL"))}
 
 
 @app.post("/research", response_model=ResearchResult)
@@ -442,6 +442,10 @@ def _check_topic(topic: dict, demo: bool) -> dict:
             "mode": mode, "interval_hours": interval,
             "next_check_at": _next_check_iso(interval)}
     store.update_watch_topic(topic["id"], result.model_dump(), meta=meta)
+    emailed = False
+    if changed:
+        from app.mailer import send_alert
+        emailed = send_alert(topic["question"], added, removed)
     metrics.record_run(result.mode, result.stats.seconds,
                        result.verification, stats=result.stats)
     return {
@@ -455,6 +459,7 @@ def _check_topic(topic: dict, demo: bool) -> dict:
         "diff": diff,
         "interval_hours": interval,
         "next_check_at": meta["next_check_at"],
+        "emailed": emailed,
         "result": result.model_dump(),
     }
 
