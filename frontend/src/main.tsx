@@ -9,10 +9,11 @@ import Gallery from "./Gallery";
 import Embed from "./Embed";
 import ApiKeys from "./ApiKeys";
 import Verify from "./Verify";
+import Status from "./Status";
 import "./index.css";
 
 const path = window.location.pathname;
-const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : path.startsWith("/gallery") ? Gallery : path.startsWith("/embed") ? Embed : path.startsWith("/api-keys") ? ApiKeys : path.startsWith("/verify") ? Verify : App;
+const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : path.startsWith("/gallery") ? Gallery : path.startsWith("/embed") ? Embed : path.startsWith("/api-keys") ? ApiKeys : path.startsWith("/verify") ? Verify : path.startsWith("/status") ? Status : App;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

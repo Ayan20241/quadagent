@@ -1576,6 +1576,7 @@ export default function App() {
             <a href="/verify" className="font-semibold text-accent underline-offset-2 hover:underline">Verify a claim</a>{" · "}
             <a href="/compare" className="font-semibold text-accent underline-offset-2 hover:underline">Compare</a>{" · "}
             <a href="/digest" className="font-semibold text-accent underline-offset-2 hover:underline">Digest</a>{" · "}
+            <a href="/status" className="font-semibold text-accent underline-offset-2 hover:underline">Status</a>{" · "}
             <a href="/metrics" className="font-semibold text-accent underline-offset-2 hover:underline">Metrics</a>
             {" · "}
             <a href="https://github.com/Ayan20241/quadagent/blob/main/docs/BLOG_POST.md" target="_blank" rel="noreferrer"
