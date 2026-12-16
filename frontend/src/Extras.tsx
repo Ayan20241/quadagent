@@ -74,7 +74,7 @@ export function VoiceButton({ onText }: { onText: (t: string) => void }) {
   return (
     <button onClick={start} title="Ask by voice (browser speech recognition)"
       aria-label="Ask by voice"
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-accent/15 hover:text-accent">
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-accent/15 hover:text-accent">
       <svg viewBox="0 0 24 24" className={`h-5 w-5 ${state === "listening" ? "animate-pulse text-(--color-bad)" : ""}`}
         fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
         <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />

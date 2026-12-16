@@ -586,6 +586,13 @@ export default function App() {
             </label>
           </div>
         </header>
+        <nav aria-label="Sections" className="mt-2 flex gap-2 xl:hidden">
+          {[["#how","How it works"],["#why","Why verify"],["/benchmark","Benchmark"]].map(([href,label]) => (
+            <a key={href} href={href} onClick={href.startsWith("#") ? goToSection(href.slice(1)) : undefined}
+              className="mono-label flex min-h-11 flex-1 items-center justify-center rounded-full border border-line/80 bg-bg/40 px-3 text-[0.62rem] tracking-[0.14em] text-muted transition active:bg-accent/20 active:text-accent">
+              {label}
+            </a>))}
+        </nav>
 
         {/* Hero */}
         <section className={landing ? "pt-10 sm:pt-16" : "pt-4"}>
@@ -616,7 +623,7 @@ export default function App() {
             <div className="console-panel search-glow flex items-center gap-2 rounded-[1.4rem] p-2 transition">
               <label
                 title="Attach a document (PDF, .txt, .md) — or drag & drop it anywhere on the page"
-                className="ml-1 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-accent/15 hover:text-accent"
+                className="ml-0.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-accent/15 hover:text-accent"
               >
                 <AgentIcon d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" className="h-5 w-5" />
                 <input
@@ -647,7 +654,7 @@ export default function App() {
                 disabled={phase === "running"}
                 className="shrink-0 rounded-xl bg-accent px-4 py-3 text-sm font-extrabold tracking-wide whitespace-nowrap text-bg transition hover:brightness-110 disabled:opacity-50 sm:px-6"
               >
-                {phase === "running" ? "Agents running…" : "Run agents →"}
+                {phase === "running" ? "Running…" : (<><span className="hidden sm:inline">Run agents →</span><span className="sm:hidden">Run →</span></>)}
               </button>
             </div>
 
@@ -1598,7 +1605,7 @@ export default function App() {
           <button
             onClick={(e) => { chatOpenerRef.current = e.currentTarget; setChatOpen(true); }}
             aria-haspopup="dialog"
-            className="rise no-print fixed right-5 bottom-5 z-30 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-bold text-bg shadow-2xl transition hover:-translate-y-0.5 hover:opacity-95"
+            className="rise no-print fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 sm:right-5 flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-bold text-bg shadow-2xl transition hover:-translate-y-0.5 hover:opacity-95"
             style={{ boxShadow: "0 18px 44px -12px rgba(94,205,200,.55)" }}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -1647,7 +1654,7 @@ export default function App() {
                 <button
                   onClick={() => setChatOpen(false)}
                   aria-label="Close follow-up window"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-muted transition hover:border-accent hover:text-accent"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-muted transition hover:border-accent hover:text-accent"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                     strokeLinecap="round" className="h-4 w-4" aria-hidden>
