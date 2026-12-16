@@ -52,3 +52,12 @@ def test_multi_document_sources_badged_per_doc():
     sources = _document(req)
     kinds = {s.quality_kind for s in sources}
     assert "doc:Alpha.pdf" in kinds and "doc:Beta.pdf" in kinds
+
+def test_compare_demo_side_by_side():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).post("/compare", json={
+        "question_a": "UPI share?", "question_b": "Card share?", "demo": True})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["a"]["claims"] and d["b"]["claims"] and d["rows"]

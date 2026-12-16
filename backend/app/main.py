@@ -198,6 +198,36 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
     return StreamingResponse(events(), media_type="text/event-stream")
 
 
+
+class CompareRequest(BaseModel):
+    question_a: str
+    question_b: str
+    demo: bool = False
+    deep: bool = False
+
+
+@app.post("/compare")
+def compare(req: CompareRequest, request: Request) -> dict:
+    """Two topics side by side: full verified pipeline each + a claim
+    comparison table. Costs 2 research runs of quota in live mode."""
+    enforce_rate_limit(request, req.demo)
+    if not req.question_a.strip() or not req.question_b.strip():
+        raise HTTPException(400, "Both compare topics are required.")
+    llm, search, mode, fast, panel = _providers(req.demo)
+    a = run_research(req.question_a, llm, search, mode=mode, fast_llm=fast,
+                     panel_llms=panel, deep=req.deep)
+    b = run_research(req.question_b, llm, search, mode=mode, fast_llm=fast,
+                     panel_llms=panel, deep=req.deep)
+    rows = []
+    for i in range(max(len(a.claims), len(b.claims))):
+        rows.append({
+            "a": a.claims[i].text if i < len(a.claims) else "",
+            "a_source": a.claims[i].source_id if i < len(a.claims) else "",
+            "b": b.claims[i].text if i < len(b.claims) else "",
+            "b_source": b.claims[i].source_id if i < len(b.claims) else "",
+        })
+    return {"a": a.model_dump(), "b": b.model_dump(), "rows": rows}
+
 class FollowupRequest(BaseModel):
     question: str
     claims: list[Claim]

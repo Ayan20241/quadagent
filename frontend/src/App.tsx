@@ -1537,6 +1537,7 @@ export default function App() {
             {" · "}
             <a href="/benchmark" className="font-semibold text-accent underline-offset-2 hover:underline">Benchmark</a>
             {" · "}
+            <a href="/compare" className="font-semibold text-accent underline-offset-2 hover:underline">Compare</a>{" · "}
             <a href="/digest" className="font-semibold text-accent underline-offset-2 hover:underline">Digest</a>{" · "}
             <a href="/metrics" className="font-semibold text-accent underline-offset-2 hover:underline">Metrics</a>
             {" · "}

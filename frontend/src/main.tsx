@@ -4,10 +4,11 @@ import App from "./App";
 import Benchmark from "./Benchmark";
 import Metrics from "./Metrics";
 import Digest from "./Digest";
+import Compare from "./Compare";
 import "./index.css";
 
 const path = window.location.pathname;
-const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : App;
+const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : App;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
