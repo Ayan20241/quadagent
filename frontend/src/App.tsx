@@ -993,7 +993,7 @@ export default function App() {
                     </button>
                     {dlOpen && (
                       <div role="menu" aria-label="Download report"
-                        className="console-panel absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-2xl p-1.5 shadow-2xl">
+                        className="console-panel dropdown-panel absolute right-0 z-30 mt-2 w-60 overflow-hidden rounded-2xl p-1.5 shadow-2xl">
                         {([
                           ["pdf", "PDF document", ".pdf — branded, print-ready"],
                           ["docx", "Word document", ".docx — editable"],
@@ -1539,7 +1539,7 @@ export default function App() {
               aria-modal="true"
               aria-label="Follow-up questions"
               className="drawer-in no-print fixed top-0 right-0 z-50 flex h-dvh w-full flex-col border-l border-line shadow-2xl sm:w-[26.5rem]"
-              style={{ background: "var(--panel-bg)", backdropFilter: "blur(14px)" }}
+              style={{ background: "var(--dropdown-bg)" }}
             >
               <div className="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
                 <div className="min-w-0">

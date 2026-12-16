@@ -26,7 +26,7 @@ export default function AuthPanel({ session, setSession }: {
         {session ? (<><span className="hidden min-[480px]:inline">My reports</span><span className="min-[480px]:hidden">Reports</span></>) : "Sign in"}
       </button>
       {open && (
-        <div role="dialog" aria-label="Account" className="console-panel absolute top-[calc(100%+10px)] right-0 z-50 block max-h-[calc(100dvh-6rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-4 text-left shadow-xl">
+        <div role="dialog" aria-label="Account" className="console-panel dropdown-panel absolute top-[calc(100%+10px)] right-0 z-50 block max-h-[calc(100dvh-6rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl p-4 text-left shadow-xl">
           {!authConfigured && <span className="block text-xs leading-5 text-muted">
             Accounts setup pending — 2-minute guide in <span className="font-mono">docs/AUTH_SETUP.md</span>.
             Research, sharing and downloads work without an account.</span>}

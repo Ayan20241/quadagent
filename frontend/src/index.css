@@ -28,6 +28,8 @@
   --glass-bg: linear-gradient(160deg, rgba(26, 34, 64, 0.92), rgba(26, 34, 64, 0.55));
   --glass-border: rgba(58, 79, 110, 0.75);
   --panel-bg: linear-gradient(165deg, rgba(26, 34, 64, 0.72), rgba(11, 15, 22, 0.88));
+  --dropdown-bg: #161e38;
+  --dropdown-border: #3a4f6e;
   --panel-border: rgba(58, 79, 110, 0.85);
   --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px -30px rgba(0, 0, 0, 0.85);
   --corner: rgba(94, 205, 200, 0.65);
@@ -64,6 +66,8 @@ html[data-theme="light"] {
   --glass-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.72));
   --glass-border: rgba(216, 210, 194, 0.9);
   --panel-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.92), rgba(247, 245, 240, 0.94));
+  --dropdown-bg: #ffffff;
+  --dropdown-border: #cbc4b0;
   --panel-border: rgba(203, 196, 176, 0.95);
   --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 24px 60px -34px rgba(16, 20, 28, 0.35);
   --corner: rgba(14, 124, 120, 0.55);
@@ -203,7 +207,13 @@ body {
   body { background: #fff !important; color: #111318; }
   .backdrop::before, .backdrop::after { display: none !important; }
   .console-panel, .glass { box-shadow: none !important; backdrop-filter: none; }
-  .terminal { border: 1px solid #d8d2c2; }
+  .dropdown-panel {
+  background: var(--dropdown-bg);
+  border: 1px solid var(--dropdown-border);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.75), 0 4px 16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: none;
+}
+.terminal { border: 1px solid #d8d2c2; }
   html[data-theme="light"] .terminal {
     --color-ink: #111318;
     --color-muted: #111318;
