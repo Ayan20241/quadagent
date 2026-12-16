@@ -8,10 +8,11 @@ import Compare from "./Compare";
 import Gallery from "./Gallery";
 import Embed from "./Embed";
 import ApiKeys from "./ApiKeys";
+import Verify from "./Verify";
 import "./index.css";
 
 const path = window.location.pathname;
-const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : path.startsWith("/gallery") ? Gallery : path.startsWith("/embed") ? Embed : path.startsWith("/api-keys") ? ApiKeys : App;
+const Page = path.startsWith("/benchmark") ? Benchmark : path.startsWith("/metrics") ? Metrics : path.startsWith("/digest") ? Digest : path.startsWith("/compare") ? Compare : path.startsWith("/gallery") ? Gallery : path.startsWith("/embed") ? Embed : path.startsWith("/api-keys") ? ApiKeys : path.startsWith("/verify") ? Verify : App;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
