@@ -25,3 +25,10 @@ def test_digest_endpoint_lists_topics():
     assert r.status_code == 200 and "items" in r.json()
     r2 = c.post("/digest/send")
     assert r2.status_code == 200  # graceful when email unconfigured
+
+def test_deep_budgets_larger():
+    from app.config import Budgets
+    d, s = Budgets(True), Budgets(False)
+    assert d.max_sub_questions > s.max_sub_questions
+    assert d.max_sources_per_question > s.max_sources_per_question
+    assert d.max_claims > s.max_claims

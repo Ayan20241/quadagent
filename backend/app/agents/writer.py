@@ -31,13 +31,13 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def write(llm: LLM, question: str, sources: list[Source]) -> list[Claim]:
+def write(llm: LLM, question: str, sources: list[Source], max_claims: int | None = None) -> list[Claim]:
     catalogue = "\n\n".join(
         f"[{s.id}] {s.title}\n{s.content[:700]}" for s in sources[:10]
     )
     raw = llm.complete(SYSTEM, f"Question: {question}\n\nSources:\n{catalogue}")
     claims: list[Claim] = []
-    for item in parse_json_list(raw)[: settings.max_claims]:
+    for item in parse_json_list(raw)[: max_claims or settings.max_claims]:
         if not isinstance(item, dict):
             continue
         claims.append(

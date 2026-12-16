@@ -55,6 +55,7 @@ class ResearchRequest(BaseModel):
     document_title: str = "Uploaded document"
     document_url: str = ""
     web_search: bool = True
+    deep: bool = False
 
 
 def _document(req: ResearchRequest):
@@ -120,7 +121,7 @@ def features() -> dict:
 @app.post("/research", response_model=ResearchResult)
 def research(req: ResearchRequest, request: Request) -> ResearchResult:
     key = research_key(req.question, req.demo, req.document_text,
-                       req.document_url, req.web_search)
+                       req.document_url, req.web_search, req.deep)
     hit = research_cache.get(key)
     if hit is not None:
         cached = hit.model_copy(deep=True)
@@ -129,7 +130,7 @@ def research(req: ResearchRequest, request: Request) -> ResearchResult:
         return cached
     enforce_rate_limit(request, req.demo)
     llm, search, mode, fast, panel = _providers(req.demo)
-    result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search)
+    result = run_research(req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep)
     research_cache.set(key, result)
     metrics.record_run(result.mode, result.stats.seconds, result.verification, stats=result.stats)
     logger.info("research done mode=%s claims=%d dropped=%d seconds=%s",
@@ -144,7 +145,7 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
     llm, search, mode, fast, panel = _providers(req.demo)
 
     key = research_key(req.question, req.demo, req.document_text,
-                       req.document_url, req.web_search)
+                       req.document_url, req.web_search, req.deep)
 
     def events():
         hit = research_cache.get(key)
@@ -156,7 +157,7 @@ def research_stream(req: ResearchRequest, request: Request) -> StreamingResponse
             return
         try:
             for event in stream_research(
-                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search
+                req.question, llm, search, mode=mode, fast_llm=fast, panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep
             ):
                 if event["type"] == "result":
                     research_cache.set(key, event["result"])
@@ -271,7 +272,7 @@ def public_research(
     llm, search, mode, fast, panel = _providers(req.demo)
     return run_research(
         req.question, llm, search, mode=mode, fast_llm=fast,
-        panel_llms=panel, document=_document(req), web_search=req.web_search,
+        panel_llms=panel, document=_document(req), web_search=req.web_search, deep=req.deep,
     )
 
 
@@ -674,7 +675,7 @@ def create_job(req: ResearchRequest, request: Request) -> dict:
         result = None
         for event in stream_research(req.question, llm, search, mode=mode,
                                      fast_llm=fast, panel_llms=panel,
-                                     document=document, web_search=req.web_search):
+                                     document=document, web_search=req.web_search, deep=req.deep):
             if cancelled():
                 raise RuntimeError("cancelled by user")
             if event["type"] == "log":

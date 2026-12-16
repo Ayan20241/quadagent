@@ -59,10 +59,10 @@ search_cache = LRUCache(
 
 
 def research_key(question: str, demo: bool, doc_text: str, doc_url: str,
-                 web_search: bool) -> str:
+                 web_search: bool, deep: bool = False) -> str:
     doc_hash = hashlib.sha256((doc_text or doc_url or "").encode()).hexdigest()[:16]
     norm = " ".join(question.lower().split())
-    return f"{norm}|demo={demo}|doc={doc_hash}|web={web_search}"
+    return f"{norm}|demo={demo}|doc={doc_hash}|web={web_search}|deep={deep}"
 
 
 class CachedSearch:

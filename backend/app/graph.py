@@ -2,7 +2,7 @@
 planner -> retriever -> writer -> critic -> (revise loop) -> report.
 
 The critic reviews every claim. Rejected claims go back to the writer with
-the critic's reasons, up to settings.max_revision_rounds times. Claims that
+the critic's reasons, up to budgets.max_revision_rounds times. Claims that
 never pass are dropped and disclosed. Only SUPPORTED claims reach the
 report."""
 import time
@@ -11,7 +11,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.agents import critic, planner, retriever, writer
-from app.config import settings
+from app.config import Budgets, settings
 from app.llm import LLM
 from app.models import (
     CONTRADICTED,
@@ -40,10 +40,11 @@ class RunState(TypedDict, total=False):
     log: list[str]
 
 
-def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, panel_llms: list | None = None, document: list[Source] | None = None, web_search: bool = True):
+def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, panel_llms: list | None = None, document: list[Source] | None = None, web_search: bool = True, budgets: Budgets | None = None):
+    budgets = budgets or Budgets()
     fast = fast_llm or llm
     def planner_node(state: RunState) -> RunState:
-        subs = planner.plan(fast, state["question"])
+        subs = planner.plan(fast, state["question"], budgets.max_sub_questions)
         return {
             "sub_questions": subs,
             "round": 0,
@@ -57,7 +58,7 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
     def retriever_node(state: RunState) -> RunState:
         sources = list(document or [])
         if web_search:
-            sources += retriever.retrieve(search, state["sub_questions"])
+            sources += retriever.retrieve(search, state["sub_questions"], budgets.max_sources_per_question)
         # Semantic ranking: writer sees the most relevant sources first
         # (it reads the top of the store), IDs assigned after ranking.
         sources = rank_sources(
@@ -73,7 +74,7 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
         }
 
     def writer_node(state: RunState) -> RunState:
-        draft = writer.write(llm, state["question"], state["sources"])
+        draft = writer.write(llm, state["question"], state["sources"], budgets.max_claims)
         kept, dropped = writer.validate_citations(draft, state["sources"])
         return {
             "pending": kept,
@@ -151,7 +152,7 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
         leftover = state.get("pending", [])
         for claim in leftover:
             claim.drop_reason = (
-                f"Did not pass critic after {settings.max_revision_rounds} "
+                f"Did not pass critic after {budgets.max_revision_rounds} "
                 f"revision rounds ({claim.verdict}: {claim.verdict_reason})"
             )
         stats = state["stats"]
@@ -183,7 +184,7 @@ def build_graph(llm: LLM, search: SearchProvider, fast_llm: LLM | None = None, p
         }
 
     def after_critic(state: RunState) -> str:
-        if state["pending"] and state["round"] < settings.max_revision_rounds:
+        if state["pending"] and state["round"] < budgets.max_revision_rounds:
             return "revise"
         return "finalize"
 
@@ -246,10 +247,11 @@ def run_research(
     panel_llms: list | None = None,
     document: list[Source] | None = None,
     web_search: bool = True,
+    deep: bool = False,
 ) -> ResearchResult:
     started = time.time()
     counting = CountingSearch(search)
-    graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search)
+    graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search, Budgets(deep))
     final: dict = {"question": question, "log": []}
     agent_seconds: dict[str, float] = {}
     node_started = time.time()
@@ -282,13 +284,14 @@ def stream_research(
     panel_llms: list | None = None,
     document: list[Source] | None = None,
     web_search: bool = True,
+    deep: bool = False,
 ):
     """Yield progress events as each agent finishes, then the final result.
     Events: {"type": "log", "node": str, "lines": [str]}
             {"type": "result", "result": ResearchResult}"""
     started = time.time()
     counting = CountingSearch(search)
-    graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search)
+    graph = build_graph(llm, counting, fast_llm, panel_llms, document, web_search, Budgets(deep))
     state: dict = {"question": question, "log": []}
     sent = 0
     agent_seconds: dict[str, float] = {}

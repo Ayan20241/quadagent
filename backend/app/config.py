@@ -41,3 +41,12 @@ class Settings:
 
 
 settings = Settings()
+
+class Budgets:
+    """Per-run budgets. Deep mode ~2x standard (more quota per run)."""
+    def __init__(self, deep: bool = False):
+        self.deep = deep
+        self.max_sub_questions = 8 if deep else settings.max_sub_questions
+        self.max_sources_per_question = 6 if deep else settings.max_sources_per_question
+        self.max_claims = 30 if deep else settings.max_claims
+        self.max_revision_rounds = 3 if deep else settings.max_revision_rounds

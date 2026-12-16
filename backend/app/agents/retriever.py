@@ -7,11 +7,11 @@ from app.scoring import score_source
 from app.search import SearchProvider
 
 
-def retrieve(search: SearchProvider, sub_questions: list[str]) -> list[Source]:
+def retrieve(search: SearchProvider, sub_questions: list[str], max_sources: int | None = None) -> list[Source]:
     sources: list[Source] = []
     seen_urls: set[str] = set()
     for sub in sub_questions:
-        for hit in search.search(sub, settings.max_sources_per_question):
+        for hit in search.search(sub, max_sources or settings.max_sources_per_question):
             url = hit.get("url", "")
             if not url or url in seen_urls or not hit.get("content"):
                 continue

@@ -103,6 +103,7 @@ function TrustRing({ score }: { score: number }) {
 export default function App() {
   const [question, setQuestion] = useState("");
   const [demo, setDemo] = useState(false);
+  const [deep, setDeep] = useState(false);
   const [watchAdd, setWatchAdd] = useState<{ question: string; nonce: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("ask");
   const [activeNode, setActiveNode] = useState<string>("");
@@ -328,7 +329,7 @@ export default function App() {
           setError(event.message);
           setPhase("ask");
         }
-      }, doc);
+      }, doc, { deep });
     } catch (e) {
       setError(
         e instanceof Error
@@ -641,6 +642,12 @@ export default function App() {
               </p>
             )}
             {docMsg && !docOpen && <p className="mt-2 text-center text-xs text-accent">{docMsg}</p>}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 font-semibold" title="Deep research: more sub-questions, sources and claims — uses roughly 2x free-tier quota per run">
+                <input type="checkbox" checked={deep} onChange={(e) => setDeep(e.target.checked)} className="accent-(--color-accent)" />
+                Deep research {deep && <span className="text-(--color-warn)">(~2× quota)</span>}
+              </label>
+            </div>
             <JobPanel question={question} demo={demo} onDone={(r) => {
               setResult(r); setLog(r.log); setPhase("done"); setSelected(null);
             }} />

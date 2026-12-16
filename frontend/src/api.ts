@@ -84,6 +84,7 @@ export async function streamResearch(
   demo: boolean,
   onEvent: (event: StreamEvent) => void,
   doc?: DocumentInput,
+  opts?: { deep?: boolean; template?: string; documents?: { text: string; title: string }[] },
 ): Promise<void> {
   const resp = await fetch(`${API_BASE}/research/stream`, {
     method: "POST",
@@ -95,6 +96,9 @@ export async function streamResearch(
       document_title: doc?.title ?? "Uploaded document",
       document_url: doc?.url ?? "",
       web_search: doc?.webSearch ?? true,
+      deep: opts?.deep ?? false,
+      template: opts?.template ?? "standard",
+      documents: opts?.documents ?? [],
     }),
   });
   if (!resp.ok || !resp.body) {
