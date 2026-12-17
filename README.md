@@ -71,11 +71,12 @@ QuadAgent is measured, not vibes. A 50-question benchmark compares the full pipe
 
 | System | Unsupported claims (published) | Rate |
 |---|---|---|
-| Single-model baseline (citation, no verification) | 22 / 60 | **36.7%** |
-| QuadAgent (adversarial critic pipeline) | 3 / 50 | **6.0%** |
+| Single-model baseline (citation, no verification) | 35 / 89 | **39.3%** |
+| QuadAgent (adversarial critic pipeline) | 3 / 80 | **3.8%** |
 
-**Partial: 8 of 50 questions** (2026-12-16, stopped at free-tier daily
-quota; resumable harness, checkpointed per question). Live results:
+**Partial: 13 of 50 questions** (2026-12-17 chunk completed questions
+9–13; remaining 37 quota-paced, resumable harness, checkpointed per
+question). Live results:
 https://quadagent.vercel.app/benchmark — partial numbers are labelled
 partial, never dressed up. Ablation arms (`no-critic`, `single-judge`,
 `panel`) are built into the harness; ablation runs pending quota.
@@ -161,7 +162,7 @@ Architecture, scaling tradeoffs and benchmark methodology:
 - [x] **Phase 8** — Google-level elevation: hybrid embeddings retrieval,
   accounts UI, job queue, streaming claims, eval gate in CI, cost/latency
   dashboard (/metrics), Wikipedia+arXiv multi-source, benchmark taxonomy,
-  Redis code-ready. Benchmark 8/50 partial, quota-paced
+  Redis code-ready. Benchmark 13/50 partial, quota-paced
 
 Full spec: [docs/SPEC.md](docs/SPEC.md)
 
