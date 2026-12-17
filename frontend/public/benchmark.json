@@ -1,22 +1,22 @@
 {
   "mode": "live",
   "total_questions": 50,
-  "completed_questions": 8,
+  "completed_questions": 13,
   "partial": true,
   "ablation": "single-judge",
   "baseline": {
-    "questions": 8,
-    "claims": 60,
-    "unsupported": 22,
-    "unsupported_rate": 0.367,
-    "avg_seconds": 40.4
+    "questions": 13,
+    "claims": 89,
+    "unsupported": 35,
+    "unsupported_rate": 0.393,
+    "avg_seconds": 38.1
   },
   "quadagent": {
-    "questions": 8,
-    "claims": 50,
+    "questions": 13,
+    "claims": 80,
     "unsupported": 3,
-    "unsupported_rate": 0.06,
-    "avg_seconds": 105.0
+    "unsupported_rate": 0.037,
+    "avg_seconds": 117.8
   },
   "rows": [
     {
@@ -197,6 +197,121 @@
         "drafted": 8,
         "caught_by_critic": 0,
         "dropped": 0
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "Who wrote the Python programming language and when was it first released?",
+      "baseline": {
+        "claims": 5,
+        "supported": 4,
+        "unsupported": 1,
+        "unsupported_rate": 0.2,
+        "citation_failures": 0,
+        "seconds": 13.7
+      },
+      "quadagent": {
+        "claims": 5,
+        "supported": 5,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 74.3,
+        "drafted": 6,
+        "caught_by_critic": 1,
+        "dropped": 2
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "How many countries are members of the United Nations?",
+      "baseline": {
+        "claims": 6,
+        "supported": 4,
+        "unsupported": 2,
+        "unsupported_rate": 0.333,
+        "citation_failures": 2,
+        "seconds": 34.8
+      },
+      "quadagent": {
+        "claims": 6,
+        "supported": 6,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 114.9,
+        "drafted": 6,
+        "caught_by_critic": 0,
+        "dropped": 0
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "What is the speed of light in a vacuum?",
+      "baseline": {
+        "claims": 6,
+        "supported": 3,
+        "unsupported": 3,
+        "unsupported_rate": 0.5,
+        "citation_failures": 2,
+        "seconds": 27.6
+      },
+      "quadagent": {
+        "claims": 7,
+        "supported": 7,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 98.5,
+        "drafted": 9,
+        "caught_by_critic": 2,
+        "dropped": 0
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "How much does it cost to launch a kilogram to orbit on a Falcon 9?",
+      "baseline": {
+        "claims": 7,
+        "supported": 4,
+        "unsupported": 3,
+        "unsupported_rate": 0.429,
+        "citation_failures": 0,
+        "seconds": 62.6
+      },
+      "quadagent": {
+        "claims": 7,
+        "supported": 7,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 266.4,
+        "drafted": 14,
+        "caught_by_critic": 7,
+        "dropped": 0
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "What is India's GDP growth rate in the most recent fiscal year?",
+      "baseline": {
+        "claims": 5,
+        "supported": 1,
+        "unsupported": 4,
+        "unsupported_rate": 0.8,
+        "citation_failures": 2,
+        "seconds": 33.0
+      },
+      "quadagent": {
+        "claims": 5,
+        "supported": 5,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 137.6,
+        "drafted": 11,
+        "caught_by_critic": 6,
+        "dropped": 1
       },
       "ablation": "single-judge"
     }
