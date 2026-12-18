@@ -21,7 +21,7 @@ export default function Status() {
       .catch(() => setErr("Backend unreachable — free tier may be waking up (~50s). Refresh in a minute."));
   }, []);
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="dashboard-dark dashboard-page"><div className="mx-auto max-w-3xl px-4 py-8">
       <header className="console-panel flex items-center justify-between rounded-2xl px-4 py-3">
         <a href="/" className="font-bold">← QuadAgent</a>
         <span className="mono-label text-accent">System status</span>
@@ -46,6 +46,6 @@ export default function Status() {
       <p className="mt-6 text-xs text-muted">
         <a href="/metrics" className="text-accent hover:underline">Metrics</a> · <a href="/benchmark" className="text-accent hover:underline">Benchmark</a> · <a href="/api-docs" className="text-accent hover:underline">API docs</a>
       </p>
-    </div>
+    </div></div>
   );
 }

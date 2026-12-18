@@ -26,7 +26,7 @@ export default function Metrics() {
   const maxAgent = Math.max(0.01, ...agents.map(([, v]) => v.avg));
   const verdicts = Object.entries(m?.verdicts ?? {});
   const maxVerdict = Math.max(1, ...verdicts.map(([, v]) => v));
-  return (<div className="backdrop relative min-h-screen"><div className="relative z-10 mx-auto w-full max-w-4xl px-3 pb-16 sm:px-5">
+  return (<div className="backdrop dashboard-dark dashboard-page relative min-h-screen"><div className="relative z-10 mx-auto w-full max-w-4xl px-3 pb-16 sm:px-5">
     <header className="console-panel sticky top-3 z-30 mt-3 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
       <a href="/" className="flex items-center gap-3" aria-label="QuadAgent home">
         <img src="/logo.png" alt="" width={44} height={44} className="h-11 w-11" />

@@ -44,7 +44,7 @@ export default function ApiKeys() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="dashboard-dark dashboard-page"><div className="mx-auto max-w-3xl px-4 py-8">
       <header className="console-panel flex items-center justify-between rounded-2xl px-4 py-3">
         <a href="/" className="font-bold">← QuadAgent</a>
         <span className="mono-label text-accent">API keys</span>
@@ -85,6 +85,6 @@ export default function ApiKeys() {
               Revoke</button>
           </div>))}
       </div>
-    </div>
+    </div></div>
   );
 }

@@ -21,7 +21,7 @@ export default function Digest() {
       .catch((e) => setErr(e instanceof Error && e.message.includes("Sign in") ? e.message : "Could not load digest — backend waking up, retry in a minute."));
   }, []);
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="dashboard-dark dashboard-page"><div className="mx-auto max-w-4xl px-4 py-8">
       <header className="console-panel flex items-center justify-between rounded-2xl px-4 py-3">
         <a href="/" className="font-bold">← QuadAgent</a>
         <span className="mono-label text-accent">Research digest</span>
@@ -59,6 +59,6 @@ export default function Digest() {
             </ul>
           </article>))}
       </div>
-    </div>
+    </div></div>
   );
 }
