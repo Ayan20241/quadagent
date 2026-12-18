@@ -1,22 +1,22 @@
 {
   "mode": "live",
   "total_questions": 50,
-  "completed_questions": 13,
+  "completed_questions": 18,
   "partial": true,
   "ablation": "single-judge",
   "baseline": {
-    "questions": 13,
-    "claims": 89,
-    "unsupported": 35,
-    "unsupported_rate": 0.393,
-    "avg_seconds": 38.1
+    "questions": 18,
+    "claims": 126,
+    "unsupported": 43,
+    "unsupported_rate": 0.341,
+    "avg_seconds": 39.0
   },
   "quadagent": {
-    "questions": 13,
-    "claims": 80,
-    "unsupported": 3,
-    "unsupported_rate": 0.037,
-    "avg_seconds": 117.8
+    "questions": 18,
+    "claims": 101,
+    "unsupported": 6,
+    "unsupported_rate": 0.059,
+    "avg_seconds": 120.8
   },
   "rows": [
     {
@@ -311,6 +311,121 @@
         "seconds": 137.6,
         "drafted": 11,
         "caught_by_critic": 6,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "How many languages are spoken in India?",
+      "baseline": {
+        "claims": 8,
+        "supported": 6,
+        "unsupported": 2,
+        "unsupported_rate": 0.25,
+        "citation_failures": 1,
+        "seconds": 17.4
+      },
+      "quadagent": {
+        "claims": 4,
+        "supported": 3,
+        "unsupported": 1,
+        "unsupported_rate": 0.25,
+        "citation_failures": 0,
+        "seconds": 156.6,
+        "drafted": 15,
+        "caught_by_critic": 11,
+        "dropped": 3
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "What is the largest desert in the world?",
+      "baseline": {
+        "claims": 7,
+        "supported": 5,
+        "unsupported": 2,
+        "unsupported_rate": 0.286,
+        "citation_failures": 0,
+        "seconds": 46.0
+      },
+      "quadagent": {
+        "claims": 3,
+        "supported": 3,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 134.7,
+        "drafted": 7,
+        "caught_by_critic": 4,
+        "dropped": 2
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "How long does light from the Sun take to reach Earth?",
+      "baseline": {
+        "claims": 8,
+        "supported": 6,
+        "unsupported": 2,
+        "unsupported_rate": 0.25,
+        "citation_failures": 2,
+        "seconds": 49.2
+      },
+      "quadagent": {
+        "claims": 7,
+        "supported": 7,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 167.2,
+        "drafted": 10,
+        "caught_by_critic": 3,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "What percentage of Earth's surface is covered by water?",
+      "baseline": {
+        "claims": 7,
+        "supported": 5,
+        "unsupported": 2,
+        "unsupported_rate": 0.286,
+        "citation_failures": 2,
+        "seconds": 18.8
+      },
+      "quadagent": {
+        "claims": 4,
+        "supported": 4,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 92.1,
+        "drafted": 4,
+        "caught_by_critic": 0,
+        "dropped": 2
+      },
+      "ablation": "single-judge"
+    },
+    {
+      "question": "Who was the first person to reach the South Pole?",
+      "baseline": {
+        "claims": 7,
+        "supported": 7,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 76.1
+      },
+      "quadagent": {
+        "claims": 3,
+        "supported": 1,
+        "unsupported": 2,
+        "unsupported_rate": 0.667,
+        "citation_failures": 0,
+        "seconds": 93.0,
+        "drafted": 6,
+        "caught_by_critic": 2,
         "dropped": 1
       },
       "ablation": "single-judge"
