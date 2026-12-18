@@ -10,10 +10,8 @@ export function initialTheme(): Theme {
   } catch {
     /* storage unavailable */
   }
-  // Brand default is dark; respect OS preference on first visit.
-  return window.matchMedia?.("(prefers-color-scheme: light)").matches
-    ? "light"
-    : "dark";
+  // Brand/dashboard default is dark on first visit; toggle still available.
+  return "dark";
 }
 
 export function applyTheme(theme: Theme) {
