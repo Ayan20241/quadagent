@@ -410,6 +410,121 @@
         "dropped": 1
       },
       "ablation": "single-judge"
+    },
+    "How many bones are in the adult human body?": {
+      "question": "How many bones are in the adult human body?",
+      "baseline": {
+        "claims": 6,
+        "supported": 4,
+        "unsupported": 2,
+        "unsupported_rate": 0.333,
+        "citation_failures": 1,
+        "seconds": 9.3
+      },
+      "quadagent": {
+        "claims": 4,
+        "supported": 3,
+        "unsupported": 1,
+        "unsupported_rate": 0.25,
+        "citation_failures": 0,
+        "seconds": 83.6,
+        "drafted": 10,
+        "caught_by_critic": 6,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
+    },
+    "What is the most spoken language in the world by native speakers?": {
+      "question": "What is the most spoken language in the world by native speakers?",
+      "baseline": {
+        "claims": 7,
+        "supported": 6,
+        "unsupported": 1,
+        "unsupported_rate": 0.143,
+        "citation_failures": 0,
+        "seconds": 49.9
+      },
+      "quadagent": {
+        "claims": 6,
+        "supported": 6,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 127.8,
+        "drafted": 10,
+        "caught_by_critic": 4,
+        "dropped": 0
+      },
+      "ablation": "single-judge"
+    },
+    "How many startups are registered in India?": {
+      "question": "How many startups are registered in India?",
+      "baseline": {
+        "claims": 7,
+        "supported": 4,
+        "unsupported": 3,
+        "unsupported_rate": 0.429,
+        "citation_failures": 0,
+        "seconds": 41.1
+      },
+      "quadagent": {
+        "claims": 5,
+        "supported": 4,
+        "unsupported": 1,
+        "unsupported_rate": 0.2,
+        "citation_failures": 0,
+        "seconds": 158.4,
+        "drafted": 14,
+        "caught_by_critic": 9,
+        "dropped": 3
+      },
+      "ablation": "single-judge"
+    },
+    "What is the average life expectancy in Japan?": {
+      "question": "What is the average life expectancy in Japan?",
+      "baseline": {
+        "claims": 7,
+        "supported": 3,
+        "unsupported": 4,
+        "unsupported_rate": 0.571,
+        "citation_failures": 1,
+        "seconds": 35.7
+      },
+      "quadagent": {
+        "claims": 4,
+        "supported": 4,
+        "unsupported": 0,
+        "unsupported_rate": 0.0,
+        "citation_failures": 0,
+        "seconds": 76.5,
+        "drafted": 4,
+        "caught_by_critic": 0,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
+    },
+    "How deep is the Mariana Trench?": {
+      "question": "How deep is the Mariana Trench?",
+      "baseline": {
+        "claims": 8,
+        "supported": 4,
+        "unsupported": 4,
+        "unsupported_rate": 0.5,
+        "citation_failures": 1,
+        "seconds": 61.4
+      },
+      "quadagent": {
+        "claims": 7,
+        "supported": 5,
+        "unsupported": 2,
+        "unsupported_rate": 0.286,
+        "citation_failures": 0,
+        "seconds": 159.0,
+        "drafted": 8,
+        "caught_by_critic": 1,
+        "dropped": 1
+      },
+      "ablation": "single-judge"
     }
   }
 }
